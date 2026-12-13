@@ -1,0 +1,52 @@
+# NotosDesktopMicroNotes
+
+面向 Windows 和 Linux 的本地桌面任务便签。当前版本为 `0.1.0`，已建立 Tauri 2、Rust、React 和 TypeScript 的桌面工程。
+
+## 开发环境
+
+- Node.js 24 LTS 和 `package.json` 指定的 pnpm 版本
+- Rust stable、Cargo、Rustfmt 和 Clippy
+- Windows 10/11 x64 安装 Visual Studio Build Tools 的 C++ 桌面开发工作负载、Windows SDK 和 WebView2 Runtime
+- Linux x64 安装 WebKitGTK 4.1 及桌面构建依赖。以下命令对应 Ubuntu 24.04 的 CI 配置
+
+```bash
+sudo apt-get update
+sudo apt-get install -y build-essential curl file pkg-config libssl-dev \
+  libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libxdo-dev librsvg2-dev patchelf
+```
+
+其他发行版的包名见 [Tauri 环境要求](https://v2.tauri.app/start/prerequisites/)。
+
+## 启动与构建
+
+在项目根目录运行 `pnpm install --frozen-lockfile`。脚本支持转发 Tauri CLI 参数。
+
+| 环境               | 启动开发窗口          | 构建桌面程序                                    |
+| ------------------ | --------------------- | ----------------------------------------------- |
+| Windows PowerShell | `./scripts/dev.ps1`   | `./scripts/build.ps1 --no-bundle '--' --locked` |
+| Linux Bash         | `bash scripts/dev.sh` | `bash scripts/build.sh --no-bundle -- --locked` |
+
+可执行文件位于 `src-tauri/target/release/`。Windows 安装包可用 `pnpm tauri build --bundles nsis -- --locked` 构建，Linux 用 `pnpm tauri build --bundles deb,appimage -- --locked`。
+
+## 静态检查与测试
+
+在项目根目录运行以下命令。
+
+```text
+pnpm format:check
+pnpm lint
+pnpm test
+pnpm build
+cargo fmt --manifest-path src-tauri/Cargo.toml --all --check
+cargo check --manifest-path src-tauri/Cargo.toml --locked
+cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets --all-features -- -D warnings
+cargo test --manifest-path src-tauri/Cargo.toml --locked
+```
+
+[GitHub Actions 配置](.github/workflows/ci.yml)覆盖 Windows 和 Ubuntu 编译。推送版本标签时构建并保存对应平台的安装包。
+
+## 开发进度
+
+初版使用系统原生标题栏，配置了默认置顶、可拖动和可调整大小的两栏窗口。[实现记录](docs/implementation-notes.md)说明当前范围和验证环境。[设计与实现交接文档](docs/DesktopMicroNotes_设计与实现交接文档_v1.0.md)保留产品需求及 MVP 里程碑。
+
+项目采用 [MIT 许可证](LICENSE)。

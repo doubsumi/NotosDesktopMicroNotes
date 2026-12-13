@@ -1,0 +1,17 @@
+# 实现记录
+
+## M0 工程骨架
+
+- 工程显示名称为 **NotosDesktopMicroNotes**，应用 ID 为 `com.notos.desktopmicronotes`。交接文档保留原始标题和暂定工程名，便于追溯基线。
+- 窗口默认 720 × 500 logical px，最小 600 × 400 logical px，使用 Windows 和 Linux 原生窗口装饰。
+- 主 WebView 的 capability 仅匹配 `main` 窗口，初始权限列表为空。运行时 CSP 使用本地资源，开发配置允许本地 Vite 热更新连接。
+- 应用图标使用黑白圆角矩形、勾选符号和两条短线。[源图](../src-tauri/app-icon.png)可通过 `pnpm tauri icon src-tauri/app-icon.png` 重新生成各平台资源。
+- Windows x64 本地使用项目目录内的 Rust GNU 和 MinGW 工具链验证调试构建。GNU 链接器报告多个非默认 Windows manifest，仍生成包含图标资源的可执行文件。Windows CI 使用 MSVC。
+- 前端格式、lint、类型检查、构建及两项配置测试通过。Rustfmt、Cargo check、Clippy 和两项定位逻辑测试通过。
+- Linux 构建和桌面运行待验证。GitHub Actions 已配置 Ubuntu 24.04 构建。
+
+## M1 窗口集成
+
+- 首次显示窗口前，Windows 和 X11 尝试按主显示器工作区和缩放比例定位到右下方。遇到 Wayland 会使用合成器默认位置。
+- 位置、置顶、拖动、调整尺寸和图标显示由用户在桌面应用中验收。
+- 托盘、单实例、窗口状态持久化、Markdown 编辑和 SQLite 任务存储仍待实现。

@@ -1,0 +1,58 @@
+name: Desktop checks
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Desktop on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf
+      - name: Install Rust stable
+        run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+      - run: cargo +stable fmt --all --check
+        working-directory: src-tauri
+      - run: cargo +stable clippy --locked --all-targets --all-features -- -D warnings
+        working-directory: src-tauri
+      - run: cargo +stable test --locked
+        working-directory: src-tauri
+      - name: Build desktop executable
+        run: pnpm tauri build --no-bundle -- --locked
+      - name: Build Windows installer
+        if: startsWith(github.ref, 'refs/tags/v') && runner.os == 'Windows'
+        run: pnpm tauri bundle --bundles nsis
+      - name: Build Linux bundles
+        if: startsWith(github.ref, 'refs/tags/v') && runner.os == 'Linux'
+        run: pnpm tauri bundle --bundles deb,appimage
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: NotosDesktopMicroNotes-${{ matrix.os }}
+          path: src-tauri/target/release/bundle/
+          if-no-files-found: error
