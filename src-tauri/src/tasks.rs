@@ -2,7 +2,7 @@ use std::{fs, path::PathBuf, time::Duration};
 
 use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
-use tauri::{State, async_runtime::spawn_blocking};
+use tauri::{Emitter, State, async_runtime::spawn_blocking};
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use uuid::Uuid;
 
@@ -10,7 +10,7 @@ pub(crate) mod content;
 pub(crate) mod schedule;
 
 const MAX_TASK_BYTES: usize = 64 * 1024;
-const TASK_COLUMNS: &str = "id, title, is_completed, note_md, parent_id, category, deleted_at IS NOT NULL, content_md <> ''";
+const TASK_COLUMNS: &str = "id, title, is_completed, note_md, parent_id, category, deleted_at IS NOT NULL, content_md <> '', today_order";
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -65,6 +65,7 @@ pub(crate) struct Task {
     category: Category,
     cancelled: bool,
     has_content: bool,
+    today_order: i64,
 }
 
 #[derive(Clone)]
@@ -97,7 +98,7 @@ fn database<T>(result: rusqlite::Result<T>) -> Result<T, &'static str> {
 }
 
 fn migrate(connection: &mut Connection) -> Result<(), &'static str> {
-    const CURRENT_VERSION: i32 = 4;
+    const CURRENT_VERSION: i32 = 5;
     fn version(connection: &Connection) -> Result<i32, &'static str> {
         database(connection.pragma_query_value(None, "user_version", |row| row.get(0)))
     }
@@ -121,8 +122,11 @@ fn migrate(connection: &mut Connection) -> Result<(), &'static str> {
     if version < 3 {
         database(transaction.execute_batch(include_str!("../migrations/003_task_schedule.sql")))?;
     }
-    if version < CURRENT_VERSION {
+    if version < 4 {
         database(transaction.execute_batch(include_str!("../migrations/004_task_content.sql")))?;
+    }
+    if version < CURRENT_VERSION {
+        database(transaction.execute_batch(include_str!("../migrations/005_today_order.sql")))?;
         database(transaction.pragma_update(None, "user_version", CURRENT_VERSION))?;
     }
     database(transaction.commit())
@@ -138,6 +142,7 @@ fn read_task(row: &Row<'_>) -> rusqlite::Result<Task> {
         category: read_category(&row.get::<_, String>(5)?)?,
         cancelled: row.get(6)?,
         has_content: row.get(7)?,
+        today_order: row.get(8)?,
     })
 }
 
@@ -191,6 +196,11 @@ fn create(
         params![category.as_str(), parent_id],
         |row| row.get(0),
     ))?;
+    let today_order = database(transaction.query_row(
+        "SELECT COALESCE(MAX(today_order), 0) + 1 FROM tasks WHERE deleted_at IS NULL",
+        [],
+        |row| row.get(0),
+    ))?;
     let task = Task {
         id: Uuid::new_v4().to_string(),
         title: title.to_owned(),
@@ -200,11 +210,12 @@ fn create(
         category,
         cancelled: false,
         has_content: !body.is_empty(),
+        today_order,
     };
     database(transaction.execute(
-        "INSERT INTO tasks (id, title, content_md, created_at, updated_at, parent_id, category, sort_order)
-         VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7)",
-        params![task.id, task.title, body, now, task.parent_id, category.as_str(), order + step],
+        "INSERT INTO tasks (id, title, content_md, created_at, updated_at, parent_id, category, sort_order, today_order)
+         VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?8)",
+        params![task.id, task.title, body, now, task.parent_id, category.as_str(), order + step, today_order],
     ))?;
     content::save_images(&transaction, &task.id, input.images)?;
     database(transaction.commit())?;
@@ -249,13 +260,16 @@ fn update_note(
 
 #[tauri::command]
 pub(crate) async fn create_task(
+    app: tauri::AppHandle,
     store: State<'_, TaskStore>,
     task: TaskInput,
     category: Category,
 ) -> Result<(), &'static str> {
     store
         .run(move |connection| create(connection, task, None, category).map(|_| ()))
-        .await
+        .await?;
+    let _ = app.emit_to("main", "tasks-changed", ());
+    Ok(())
 }
 
 #[tauri::command]

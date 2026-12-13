@@ -119,7 +119,7 @@ fn apply_action(
         (Category::Daily, TaskAction::Complete) => {
             set_daily_status(&transaction, id, &local_day(&transaction)?, "completed")?
         }
-        (Category::Daily, TaskAction::Cancel) => {
+        (_, TaskAction::Cancel) => {
             set_daily_status(&transaction, id, &local_day(&transaction)?, "skipped")?
         }
         (Category::Daily, TaskAction::Reopen) => {
@@ -134,14 +134,13 @@ fn apply_action(
         }
         (Category::Other, TaskAction::Complete) => set_completed(&transaction, id, true)?,
         (Category::Other, TaskAction::Reopen) => set_completed(&transaction, id, false)?,
-        (Category::Daily, TaskAction::Retire) | (Category::Other, TaskAction::Cancel) => {
+        (_, TaskAction::Retire) => {
             database(transaction.execute(
                 "UPDATE tasks SET deleted_at = ?2, updated_at = ?2
                  WHERE deleted_at IS NULL AND (id = ?1 OR parent_id = ?1)",
                 params![id, timestamp()?],
             ))?;
         }
-        (Category::Other, TaskAction::Retire) => return Err("invalid_task_action"),
     }
     database(transaction.commit())
 }
@@ -151,6 +150,7 @@ fn reorder(
     id: &str,
     target_id: &str,
     after: bool,
+    today: bool,
 ) -> Result<(), &'static str> {
     if id == target_id {
         return Ok(());
@@ -158,12 +158,19 @@ fn reorder(
     let transaction =
         database(connection.transaction_with_behavior(TransactionBehavior::Immediate))?;
     let mut ids = {
-        let mut statement = database(transaction.prepare(
+        let sql = if today {
+            "SELECT candidate.id FROM tasks AS candidate
+             WHERE candidate.deleted_at IS NULL AND EXISTS (
+                 SELECT 1 FROM tasks WHERE id = ?1 AND deleted_at IS NULL
+             )
+             ORDER BY candidate.today_order DESC, candidate.rowid DESC"
+        } else {
             "SELECT sibling.id FROM tasks AS source JOIN tasks AS sibling
              ON sibling.category = source.category AND sibling.parent_id IS source.parent_id
              WHERE source.id = ?1 AND source.deleted_at IS NULL AND sibling.deleted_at IS NULL
-             ORDER BY sibling.sort_order DESC, sibling.rowid DESC",
-        ))?;
+             ORDER BY sibling.sort_order DESC, sibling.rowid DESC"
+        };
+        let mut statement = database(transaction.prepare(sql))?;
         let rows = database(statement.query_map([id], |row| row.get::<_, String>(0)))?;
         database(rows.collect::<rusqlite::Result<Vec<_>>>())?
     };
@@ -178,8 +185,10 @@ fn reorder(
         .ok_or("invalid_task_order")?;
     ids.insert(target + usize::from(after), moved);
     {
-        let mut update =
-            database(transaction.prepare("UPDATE tasks SET sort_order = ?2 WHERE id = ?1"))?;
+        let column = if today { "today_order" } else { "sort_order" };
+        let mut update = database(
+            transaction.prepare(&format!("UPDATE tasks SET {column} = ?2 WHERE id = ?1")),
+        )?;
         for (index, id) in ids.iter().rev().enumerate() {
             database(update.execute(params![id, index as i64 + 1]))?;
         }
@@ -210,9 +219,10 @@ pub(crate) async fn move_task(
     id: String,
     target_id: String,
     after: bool,
+    today: bool,
 ) -> Result<(), &'static str> {
     store
-        .run(move |connection| reorder(connection, &id, &target_id, after))
+        .run(move |connection| reorder(connection, &id, &target_id, after, today))
         .await
 }
 
@@ -275,10 +285,10 @@ mod tests {
         let second = add(&mut connection, Category::Daily, "Second");
         let other = add(&mut connection, Category::Other, "Other");
         assert_eq!(
-            reorder(&mut connection, &first, &other, true),
+            reorder(&mut connection, &first, &other, true, false),
             Err("invalid_task_order")
         );
-        reorder(&mut connection, &first, &second, false).unwrap();
+        reorder(&mut connection, &first, &second, false, false).unwrap();
         let third = add(&mut connection, Category::Daily, "Third");
         let daily: Vec<_> = list(&connection)
             .unwrap()
@@ -287,5 +297,30 @@ mod tests {
             .map(|task| task.id)
             .collect();
         assert_eq!(daily, [third, first, second]);
+    }
+
+    #[test]
+    fn today_reorders_across_categories_and_skips_other_tasks_without_removing_them() {
+        let mut connection = setup();
+        let daily = add(&mut connection, Category::Daily, "Daily");
+        let other = add(&mut connection, Category::Other, "Other");
+        reorder(&mut connection, &daily, &other, false, true).unwrap();
+        apply_action(&mut connection, &other, TaskAction::Cancel, None).unwrap();
+        let current = snapshot(&mut connection).unwrap();
+        let recurring = current.tasks.iter().find(|task| task.id == daily).unwrap();
+        let single = current.tasks.iter().find(|task| task.id == other).unwrap();
+        assert!(recurring.today_order > single.today_order);
+        assert!(!single.cancelled);
+        assert!(current.daily_events.iter().any(|event| {
+            event.task_id == other && event.day == current.day && event.status == "skipped"
+        }));
+        apply_action(&mut connection, &other, TaskAction::Retire, None).unwrap();
+        assert!(
+            !snapshot(&mut connection)
+                .unwrap()
+                .tasks
+                .iter()
+                .any(|task| task.id == other)
+        );
     }
 }
