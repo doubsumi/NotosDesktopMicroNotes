@@ -1,3 +1,4 @@
+import { TooltipButton } from "../../app/TooltipButton";
 import { GripVertical } from "lucide-react";
 import { useState, type DragEvent } from "react";
 import { TaskCard, type TaskActions } from "./TaskCard";
@@ -110,10 +111,10 @@ export function TaskList({
           onSave={onSave}
           dragHandle={
             sortable ? (
-              <button
+              <TooltipButton
                 type="button"
                 className="task-grip"
-                title="拖动排序，或按 Ctrl 加方向键"
+                tooltip="拖动排序，或按 Ctrl 加方向键"
                 aria-label="拖动排序"
                 draggable
                 onDragStart={(event) => {
@@ -140,7 +141,7 @@ export function TaskList({
                 }}
               >
                 <GripVertical size={13} />
-              </button>
+              </TooltipButton>
             ) : undefined
           }
         />

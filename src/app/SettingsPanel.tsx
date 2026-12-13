@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { X } from "lucide-react";
+import { TooltipButton } from "./TooltipButton";
 import { useEffect, useRef, useState } from "react";
 
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
@@ -51,14 +52,15 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
     >
       <header>
         <h2 id="settings-heading">设置</h2>
-        <button
+        <TooltipButton
           type="button"
           className="utility-button"
           aria-label="关闭设置"
+          tooltip="关闭设置"
           onClick={() => dialog.current?.close()}
         >
           <X size={16} aria-hidden="true" />
-        </button>
+        </TooltipButton>
       </header>
       <label className="settings-row">
         <span>开机自启动</span>

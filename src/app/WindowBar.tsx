@@ -1,3 +1,4 @@
+import { TooltipButton } from "./TooltipButton";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Minus, Pin, PinOff, Square, X } from "lucide-react";
 import { useState } from "react";
@@ -52,42 +53,42 @@ export function WindowBar({ active, onError }: WindowBarProps) {
           {active !== null && (
             <span className="active-count">{active} 项待办</span>
           )}
-          <button
+          <TooltipButton
             type="button"
-            title={pinned ? "取消窗口置顶" : "窗口置顶"}
+            tooltip={pinned ? "取消窗口置顶" : "窗口置顶"}
             aria-label="窗口置顶"
             aria-pressed={pinned}
             disabled={changingPin}
             onClick={() => void togglePin()}
           >
             {pinned ? <Pin size={15} /> : <PinOff size={15} />}
-          </button>
-          <button
+          </TooltipButton>
+          <TooltipButton
             type="button"
-            title="最小化"
+            tooltip="最小化"
             aria-label="最小化"
             onClick={() => void operate(() => getCurrentWindow().minimize())}
           >
             <Minus size={16} />
-          </button>
-          <button
+          </TooltipButton>
+          <TooltipButton
             type="button"
-            title="最大化或还原"
+            tooltip="最大化或还原"
             aria-label="最大化或还原"
             onClick={() =>
               void operate(() => getCurrentWindow().toggleMaximize())
             }
           >
             <Square size={12} />
-          </button>
-          <button
+          </TooltipButton>
+          <TooltipButton
             type="button"
-            title="关闭"
+            tooltip="关闭"
             aria-label="关闭"
             onClick={() => void operate(() => getCurrentWindow().close())}
           >
             <X size={16} />
-          </button>
+          </TooltipButton>
         </div>
       </header>
       {edges.map((edge) => (

@@ -1,3 +1,4 @@
+import { TooltipButton } from "./TooltipButton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { Moon, Plus, Settings, Sun } from "lucide-react";
@@ -159,15 +160,15 @@ export function App({
       <WindowBar active={views?.today.length ?? null} onError={setFeedback} />
       <main className="workspace">
         <aside className="quick-entry">
-          <button
+          <TooltipButton
             type="button"
             className="quick-entry-trigger"
-            title="录入任务"
+            tooltip="录入任务"
             aria-label="录入任务"
             onClick={() => showTaskWindow()}
           >
             <Plus size={17} aria-hidden="true" />
-          </button>
+          </TooltipButton>
         </aside>
         <TaskList
           views={views}
@@ -198,20 +199,20 @@ export function App({
         </p>
       )}
       <footer className="utility-bar">
-        <button
+        <TooltipButton
           type="button"
           className="utility-button"
-          title="设置"
+          tooltip="设置"
           aria-label="设置"
           aria-haspopup="dialog"
           onClick={() => setSettingsOpen(true)}
         >
           <Settings size={16} aria-hidden="true" />
-        </button>
-        <button
+        </TooltipButton>
+        <TooltipButton
           type="button"
           className="utility-button"
-          title={themeLabel}
+          tooltip={themeLabel}
           aria-label={themeLabel}
           disabled={themePending}
           onClick={() =>
@@ -223,7 +224,7 @@ export function App({
           ) : (
             <Moon size={16} aria-hidden="true" />
           )}
-        </button>
+        </TooltipButton>
       </footer>
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
     </div>

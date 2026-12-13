@@ -1,3 +1,4 @@
+import { TooltipButton } from "../../app/TooltipButton";
 import { useEffect, useState } from "react";
 import Markdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -62,11 +63,11 @@ export function TaskDetails({ taskId }: { taskId: string }) {
                 },
                 a: ({ href, children }) =>
                   href && /^https?:\/\//i.test(href) ? (
-                    <button
+                    <TooltipButton
                       type="button"
                       role="link"
                       className="markdown-link"
-                      title={href}
+                      tooltip={href}
                       onClick={() => {
                         setError("");
                         void openWebLink(href).catch(() =>
@@ -75,7 +76,7 @@ export function TaskDetails({ taskId }: { taskId: string }) {
                       }}
                     >
                       {children}
-                    </button>
+                    </TooltipButton>
                   ) : (
                     <span>{children}</span>
                   ),
