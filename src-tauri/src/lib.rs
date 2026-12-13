@@ -7,9 +7,11 @@ pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             tasks::schedule::list_tasks,
-            tasks::create_tasks,
+            tasks::create_task,
             tasks::create_subtask,
             tasks::update_task_note,
+            tasks::content::get_task_content,
+            tasks::content::open_web_link,
             tasks::schedule::act_on_task,
             tasks::schedule::move_task
         ])

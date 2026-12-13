@@ -228,19 +228,9 @@ mod tests {
     }
 
     fn add(connection: &mut Connection, category: Category, title: &str) -> String {
-        create(
-            connection,
-            vec![TaskInput {
-                content_markdown: title.into(),
-                completed: false,
-            }],
-            None,
-            category,
-        )
-        .unwrap()
-        .pop()
-        .unwrap()
-        .id
+        create(connection, TaskInput::titled(title.into()), None, category)
+            .unwrap()
+            .id
     }
 
     #[test]

@@ -6,12 +6,11 @@ use tauri::{State, async_runtime::spawn_blocking};
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use uuid::Uuid;
 
+pub(crate) mod content;
 pub(crate) mod schedule;
 
-const MAX_TASKS_PER_SUBMISSION: usize = 100;
 const MAX_TASK_BYTES: usize = 64 * 1024;
-const TASK_COLUMNS: &str =
-    "id, content_md, is_completed, note_md, parent_id, category, deleted_at IS NOT NULL";
+const TASK_COLUMNS: &str = "id, title, is_completed, note_md, parent_id, category, deleted_at IS NOT NULL, content_md <> ''";
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -40,20 +39,32 @@ fn read_category(value: &str) -> rusqlite::Result<Category> {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct TaskInput {
+    title: String,
     content_markdown: String,
-    completed: bool,
+    images: Vec<content::Image>,
+}
+
+impl TaskInput {
+    fn titled(title: String) -> Self {
+        Self {
+            title,
+            content_markdown: String::new(),
+            images: Vec::new(),
+        }
+    }
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Task {
     id: String,
-    content_markdown: String,
+    title: String,
     completed: bool,
     note_markdown: String,
     parent_id: Option<String>,
     category: Category,
     cancelled: bool,
+    has_content: bool,
 }
 
 #[derive(Clone)]
@@ -86,7 +97,7 @@ fn database<T>(result: rusqlite::Result<T>) -> Result<T, &'static str> {
 }
 
 fn migrate(connection: &mut Connection) -> Result<(), &'static str> {
-    const CURRENT_VERSION: i32 = 3;
+    const CURRENT_VERSION: i32 = 4;
     fn version(connection: &Connection) -> Result<i32, &'static str> {
         database(connection.pragma_query_value(None, "user_version", |row| row.get(0)))
     }
@@ -107,8 +118,11 @@ fn migrate(connection: &mut Connection) -> Result<(), &'static str> {
     if version < 2 {
         database(transaction.execute_batch(include_str!("../migrations/002_subtasks.sql")))?;
     }
-    if version < CURRENT_VERSION {
+    if version < 3 {
         database(transaction.execute_batch(include_str!("../migrations/003_task_schedule.sql")))?;
+    }
+    if version < CURRENT_VERSION {
+        database(transaction.execute_batch(include_str!("../migrations/004_task_content.sql")))?;
         database(transaction.pragma_update(None, "user_version", CURRENT_VERSION))?;
     }
     database(transaction.commit())
@@ -117,12 +131,13 @@ fn migrate(connection: &mut Connection) -> Result<(), &'static str> {
 fn read_task(row: &Row<'_>) -> rusqlite::Result<Task> {
     Ok(Task {
         id: row.get(0)?,
-        content_markdown: row.get(1)?,
+        title: row.get(1)?,
         completed: row.get(2)?,
         note_markdown: row.get(3)?,
         parent_id: row.get(4)?,
         category: read_category(&row.get::<_, String>(5)?)?,
         cancelled: row.get(6)?,
+        has_content: row.get(7)?,
     })
 }
 
@@ -134,18 +149,23 @@ fn timestamp() -> Result<String, &'static str> {
 
 fn create(
     connection: &mut Connection,
-    mut inputs: Vec<TaskInput>,
+    input: TaskInput,
     parent_id: Option<String>,
     category: Category,
-) -> Result<Vec<Task>, &'static str> {
-    if inputs.is_empty()
-        || inputs.len() > MAX_TASKS_PER_SUBMISSION
-        || inputs.iter().any(|task| {
-            task.content_markdown.trim().is_empty() || task.content_markdown.len() > MAX_TASK_BYTES
-        })
+) -> Result<Task, &'static str> {
+    let title = input.title.trim();
+    if title.is_empty()
+        || title.chars().count() > 120
+        || title.contains(['\n', '\r'])
+        || input.content_markdown.len() > MAX_TASK_BYTES
     {
-        return Err("invalid_tasks");
+        return Err("invalid_task");
     }
+    let body = if input.content_markdown.trim().is_empty() {
+        ""
+    } else {
+        &input.content_markdown
+    };
 
     let now = timestamp()?;
     let transaction =
@@ -158,13 +178,12 @@ fn create(
         ).optional())?.ok_or("parent_task_not_found")?,
         None => category,
     };
-    let day = schedule::local_day(&transaction)?;
     let (bound, step) = if parent_id.is_none() {
         ("MAX", 1)
     } else {
         ("MIN", -1)
     };
-    let mut order: i64 = database(transaction.query_row(
+    let order: i64 = database(transaction.query_row(
         &format!(
             "SELECT COALESCE({bound}(sort_order), 0) FROM tasks
                   WHERE category = ?1 AND parent_id IS ?2 AND deleted_at IS NULL"
@@ -172,47 +191,24 @@ fn create(
         params![category.as_str(), parent_id],
         |row| row.get(0),
     ))?;
-    let mut tasks = Vec::with_capacity(inputs.len());
-    if parent_id.is_none() {
-        inputs.reverse();
-    }
-    {
-        let mut insert = database(transaction.prepare(
-            "INSERT INTO tasks
-             (id, content_md, is_completed, created_at, updated_at, completed_at, parent_id, category, sort_order)
-             VALUES (?1, ?2, ?3, ?4, ?4, CASE WHEN ?3 THEN ?4 END, ?5, ?6, ?7)",
-        ))?;
-        for input in inputs {
-            let task = Task {
-                id: Uuid::new_v4().to_string(),
-                content_markdown: input.content_markdown,
-                completed: input.completed && category == Category::Other,
-                note_markdown: String::new(),
-                parent_id: parent_id.clone(),
-                category,
-                cancelled: false,
-            };
-            order += step;
-            database(insert.execute(params![
-                task.id,
-                task.content_markdown,
-                task.completed,
-                now,
-                task.parent_id,
-                category.as_str(),
-                order
-            ]))?;
-            if input.completed && category == Category::Daily {
-                schedule::set_daily_status(&transaction, &task.id, &day, "completed")?;
-            }
-            tasks.push(task);
-        }
-    }
+    let task = Task {
+        id: Uuid::new_v4().to_string(),
+        title: title.to_owned(),
+        completed: false,
+        note_markdown: String::new(),
+        parent_id,
+        category,
+        cancelled: false,
+        has_content: !body.is_empty(),
+    };
+    database(transaction.execute(
+        "INSERT INTO tasks (id, title, content_md, created_at, updated_at, parent_id, category, sort_order)
+         VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7)",
+        params![task.id, task.title, body, now, task.parent_id, category.as_str(), order + step],
+    ))?;
+    content::save_images(&transaction, &task.id, input.images)?;
     database(transaction.commit())?;
-    if parent_id.is_none() {
-        tasks.reverse();
-    }
-    Ok(tasks)
+    Ok(task)
 }
 
 fn set_completed(connection: &Connection, id: &str, completed: bool) -> Result<(), &'static str> {
@@ -252,13 +248,13 @@ fn update_note(
 }
 
 #[tauri::command]
-pub(crate) async fn create_tasks(
+pub(crate) async fn create_task(
     store: State<'_, TaskStore>,
-    tasks: Vec<TaskInput>,
+    task: TaskInput,
     category: Category,
 ) -> Result<(), &'static str> {
     store
-        .run(move |connection| create(connection, tasks, None, category).map(|_| ()))
+        .run(move |connection| create(connection, task, None, category).map(|_| ()))
         .await
 }
 
@@ -266,15 +262,17 @@ pub(crate) async fn create_tasks(
 pub(crate) async fn create_subtask(
     store: State<'_, TaskStore>,
     parent_id: String,
-    content_markdown: String,
+    title: String,
 ) -> Result<(), &'static str> {
     store
         .run(move |connection| {
-            let input = TaskInput {
-                content_markdown,
-                completed: false,
-            };
-            create(connection, vec![input], Some(parent_id), Category::Other).map(|_| ())
+            create(
+                connection,
+                TaskInput::titled(title),
+                Some(parent_id),
+                Category::Other,
+            )
+            .map(|_| ())
         })
         .await
 }
@@ -296,24 +294,17 @@ mod tests {
     use super::*;
 
     fn input(content: &str) -> TaskInput {
-        TaskInput {
-            content_markdown: content.to_owned(),
-            completed: false,
-        }
+        TaskInput::titled(content.to_owned())
     }
 
     #[test]
-    fn preserves_batch_order_and_completion_across_reopen() {
+    fn preserves_order_and_completion_across_reopen() {
         let path = std::env::temp_dir().join(format!("notos-tasks-{}", Uuid::new_v4()));
         let store = TaskStore(path.clone());
         let mut connection = store.open().unwrap();
-        let mut tasks = create(
-            &mut connection,
-            vec![input("first"), input("second")],
-            None,
-            Category::Other,
-        )
-        .unwrap();
+        let older = create(&mut connection, input("older"), None, Category::Other).unwrap();
+        let newer = create(&mut connection, input("newer"), None, Category::Other).unwrap();
+        let mut tasks = vec![newer, older];
 
         set_completed(&connection, &tasks[0].id, true).unwrap();
         tasks[0].completed = true;
@@ -336,17 +327,12 @@ mod tests {
     }
 
     #[test]
-    fn rejects_an_invalid_batch_before_any_rows_are_inserted() {
+    fn rejects_an_invalid_title_before_any_rows_are_inserted() {
         let mut connection = Connection::open_in_memory().unwrap();
         migrate(&mut connection).unwrap();
         assert_eq!(
-            create(
-                &mut connection,
-                vec![input("valid"), input(" ")],
-                None,
-                Category::Other
-            ),
-            Err("invalid_tasks"),
+            create(&mut connection, input(" "), None, Category::Other),
+            Err("invalid_task"),
         );
         assert!(list(&connection).unwrap().is_empty());
     }
@@ -361,7 +347,7 @@ mod tests {
             .execute_batch(
                 "PRAGMA user_version = 1;
              INSERT INTO tasks (id, content_md, note_md, is_completed, created_at, updated_at)
-             VALUES ('original', 'Existing task', 'Old note', 1, 'original', 'original');",
+             VALUES ('original', 'Existing task' || char(10) || '**Details**', 'Old note', 1, 'original', 'original');",
             )
             .unwrap();
         migrate(&mut connection).unwrap();
@@ -370,34 +356,37 @@ mod tests {
         assert_eq!(original.note_markdown, "Old note");
         assert_eq!(original.parent_id, None);
         assert_eq!(original.category, Category::Other);
+        assert_eq!(original.title, "Existing task");
+        assert!(original.has_content);
 
         let parent_id = Some(original.id.clone());
-        let children = create(
+        let first = create(
             &mut connection,
-            vec![input("First"), input("Second")],
-            parent_id,
+            input("First"),
+            parent_id.clone(),
             Category::Other,
         )
         .unwrap();
-        assert_eq!(children[0].parent_id.as_deref(), Some(original.id.as_str()));
-        update_note(&connection, &children[0].id, "**Child note**".into()).unwrap();
+        let second = create(&mut connection, input("Second"), parent_id, Category::Other).unwrap();
+        assert_eq!(first.parent_id.as_deref(), Some(original.id.as_str()));
+        update_note(&connection, &first.id, "**Child note**".into()).unwrap();
         let tasks = list(&connection).unwrap();
         assert_eq!(tasks[0].note_markdown, "Old note");
-        assert_eq!(tasks[1].id, children[0].id);
+        assert_eq!(tasks[1].id, first.id);
         assert_eq!(tasks[1].note_markdown, "**Child note**");
         assert!(!tasks[1].completed);
-        assert_eq!(tasks[2].id, children[1].id);
+        assert_eq!(tasks[2].id, second.id);
         assert_eq!(
             create(
                 &mut connection,
-                vec![input("Nested")],
-                Some(children[0].id.clone()),
+                input("Nested"),
+                Some(first.id.clone()),
                 Category::Other
             ),
             Err("parent_task_not_found"),
         );
         assert_eq!(
-            update_note(&connection, &children[0].id, "  ".into()),
+            update_note(&connection, &first.id, "  ".into()),
             Ok(String::new())
         );
     }
