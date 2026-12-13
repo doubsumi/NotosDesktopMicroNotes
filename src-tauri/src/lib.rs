@@ -1,4 +1,5 @@
 mod platform;
+mod task_windows;
 mod tasks;
 
 use tauri::Manager;
@@ -13,7 +14,8 @@ pub fn run() {
             tasks::content::get_task_content,
             tasks::content::open_web_link,
             tasks::schedule::act_on_task,
-            tasks::schedule::move_task
+            tasks::schedule::move_task,
+            task_windows::open_task_window
         ])
         .setup(|app| {
             app.manage(tasks::TaskStore(app.path().app_data_dir()?));

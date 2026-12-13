@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Composer } from "../features/composer/Composer";
+import { listen } from "@tauri-apps/api/event";
+import { Plus } from "lucide-react";
 import {
   actOnTask,
   createSubtask,
-  createTask,
   listTasks,
   moveTask,
+  openTaskWindow,
   updateTaskNote,
   type TaskAction,
-  type TaskCategory,
-  type TaskContent,
+  type Task,
   type TaskSnapshot,
 } from "../features/tasks/taskApi";
 import type { EditKind } from "../features/tasks/TaskCard";
@@ -19,10 +19,11 @@ import { WindowBar } from "./WindowBar";
 
 export function App() {
   const [snapshot, setSnapshot] = useState<TaskSnapshot | null>(null);
-  const [pane, setPane] = useState<TaskPane>("daily");
+  const [pane, setPane] = useState<TaskPane>("today");
   const [loadFailed, setLoadFailed] = useState(false);
   const [pending, setPending] = useState<Set<string>>(() => new Set());
   const [feedback, setFeedback] = useState("");
+  const [departing, setDeparting] = useState<Map<string, Task>>(new Map());
   const loadSequence = useRef(0);
   const busyIds = useRef(new Set<string>());
 
@@ -41,6 +42,10 @@ export function App() {
 
   useEffect(() => {
     void refresh();
+    const subscription = listen("tasks-changed", () => void refresh(), {
+      target: { kind: "WebviewWindow", label: "main" },
+    });
+    void subscription.catch(() => {});
     let timer: number;
     function nextDay() {
       window.clearTimeout(timer);
@@ -62,32 +67,9 @@ export function App() {
       loadSequence.current += 1;
       window.clearTimeout(timer);
       window.removeEventListener("focus", sync);
+      void subscription.then((unlisten) => unlisten()).catch(() => {});
     };
   }, [refresh]);
-
-  async function submit(
-    title: string,
-    content: TaskContent,
-    category: TaskCategory,
-  ) {
-    setFeedback("");
-    try {
-      await createTask(title, content, category);
-      if (category === "daily") setPane("daily");
-      else setPane((value) => (value === "completed" ? "other" : value));
-      await refresh();
-      return true;
-    } catch (error) {
-      setFeedback(
-        error === "invalid_task"
-          ? "标题限 120 字，正文限 64 KB。"
-          : error === "invalid_images"
-            ? "无法保存图片，请检查文件格式和大小。"
-            : "任务保存失败，输入内容已保留。",
-      );
-      return false;
-    }
-  }
 
   async function mutate(
     id: string,
@@ -124,35 +106,75 @@ export function App() {
   }
 
   const views = snapshot ? taskViews(snapshot) : null;
+
+  function act(id: string, action: TaskAction, historyDay?: string) {
+    if (busyIds.current.has(id)) return;
+    const animate = pane === "today" && action === "complete";
+    const task = animate
+      ? views?.today.find((item) => item.id === id)
+      : undefined;
+    void mutate(
+      id,
+      async () => {
+        if (
+          !task ||
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
+          await actOnTask(id, action, historyDay);
+          return;
+        }
+        await actOnTask(id, action, historyDay);
+        setDeparting((current) =>
+          new Map(current).set(id, { ...task, completed: true }),
+        );
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 520));
+      },
+      "任务操作失败，请重试。",
+    ).finally(() => {
+      if (!task) return;
+      setDeparting((current) => {
+        if (!current.has(id)) return current;
+        const next = new Map(current);
+        next.delete(id);
+        return next;
+      });
+    });
+  }
+
+  function showTaskWindow(taskId?: string) {
+    void openTaskWindow(taskId).catch(() => setFeedback("无法打开任务窗口。"));
+  }
+
   return (
     <div className="app-shell">
-      <WindowBar
-        active={views ? views.daily.length + views.other.length : null}
-        onError={setFeedback}
-      />
+      <WindowBar active={views?.today.length ?? null} onError={setFeedback} />
       <main className="workspace">
-        <Composer ready={snapshot !== null} onSubmit={submit} />
+        <aside className="quick-entry">
+          <button
+            type="button"
+            className="quick-entry-trigger"
+            onClick={() => showTaskWindow()}
+          >
+            <Plus size={16} aria-hidden="true" /> 快速记录
+          </button>
+        </aside>
         <TaskList
           views={views}
           pane={pane}
           setPane={setPane}
           loadFailed={loadFailed}
           pending={pending}
+          departing={departing}
           onRetry={() => {
             setLoadFailed(false);
             void refresh();
           }}
-          onAction={(id: string, action: TaskAction, historyDay?: string) =>
-            void mutate(
-              id,
-              () => actOnTask(id, action, historyDay),
-              "任务操作失败，请重试。",
-            )
-          }
+          onAction={act}
+          onOpen={showTaskWindow}
           onMove={(id, targetId, after) =>
             void mutate(
               id,
-              () => moveTask(id, targetId, after),
+              () => moveTask(id, targetId, after, pane === "today"),
               "任务排序失败，请重试。",
             )
           }

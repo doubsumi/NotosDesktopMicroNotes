@@ -7,8 +7,13 @@ import {
 } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
-import { ArrowRight, ImagePlus } from "lucide-react";
-import type { TaskCategory, TaskContent, TaskImage } from "../tasks/taskApi";
+import { ArrowRight } from "lucide-react";
+import {
+  createTask,
+  type TaskCategory,
+  type TaskImage,
+} from "../tasks/taskApi";
+import { TaskWindowFrame } from "../../app/TaskWindowFrame";
 
 const imageTypes = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 const mib = 1024 * 1024;
@@ -30,20 +35,10 @@ function readImage(id: number, file: File): Promise<TaskImage> {
   });
 }
 
-interface ComposerProps {
-  ready: boolean;
-  onSubmit: (
-    title: string,
-    content: TaskContent,
-    category: TaskCategory,
-  ) => Promise<boolean>;
-}
-
-export function Composer({ ready, onSubmit }: ComposerProps) {
+export function Composer() {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView | null>(null);
   const titleInput = useRef<HTMLInputElement>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
   const files = useRef(new Map<number, File>());
   const nextImageId = useRef(1);
   const submitAction = useRef<() => void>(() => {});
@@ -57,7 +52,6 @@ export function Composer({ ready, onSubmit }: ComposerProps) {
     const view = editor.current;
     const source = view?.state.doc.toString();
     if (
-      !ready ||
       !view ||
       source === undefined ||
       !title.trim() ||
@@ -74,22 +68,20 @@ export function Composer({ ready, onSubmit }: ComposerProps) {
           .filter(([id]) => source.includes(`attachment:${id})`))
           .map(([id, file]) => readImage(id, file)),
       );
-      const saved = await onSubmit(
-        title,
-        { contentMarkdown: source, images },
-        category,
-      );
+      await createTask(title, { contentMarkdown: source, images }, category);
       if (editor.current !== view) return;
-      if (saved) {
-        if (view.state.doc.toString() === source) {
-          view.setState(makeEditorState());
-          files.current.clear();
-        }
-        setTitle("");
-        titleInput.current?.focus();
-      }
-    } catch {
-      setImageError("无法读取图片，输入内容已保留。");
+      view.setState(makeEditorState());
+      files.current.clear();
+      setTitle("");
+      titleInput.current?.focus();
+    } catch (error) {
+      setImageError(
+        error === "invalid_task"
+          ? "标题限 120 字，正文限 64 KB。"
+          : error === "invalid_images"
+            ? "无法保存图片，请检查文件格式和大小。"
+            : "任务保存失败，输入内容已保留。",
+      );
     } finally {
       saving.current = false;
       setBusy(false);
@@ -162,6 +154,19 @@ export function Composer({ ready, onSubmit }: ComposerProps) {
             insertImages(view, images);
             return true;
           },
+          drop(event, view) {
+            const files = [...(event.dataTransfer?.files ?? [])];
+            if (files.length === 0) return false;
+            const position = view.posAtCoords({
+              x: event.clientX,
+              y: event.clientY,
+            });
+            if (position !== null && !saving.current) {
+              view.dispatch({ selection: { anchor: position } });
+            }
+            insertImages(view, files);
+            return true;
+          },
           beforeinput() {
             return saving.current;
           },
@@ -176,6 +181,7 @@ export function Composer({ ready, onSubmit }: ComposerProps) {
       state: makeEditorState(),
     });
     editor.current = view;
+    titleInput.current?.focus();
     return () => {
       editor.current = null;
       view.destroy();
@@ -183,86 +189,67 @@ export function Composer({ ready, onSubmit }: ComposerProps) {
   }, []);
 
   return (
-    <section className="pane composer" aria-labelledby="composer-heading">
-      <div className="pane-heading">
-        <h2 id="composer-heading">快速记录</h2>
-        <select
-          className="task-category"
-          aria-label="录入任务分类"
-          value={category}
-          onChange={(event) =>
-            setCategory(
-              event.currentTarget.value === "daily" ? "daily" : "other",
-            )
-          }
-        >
-          <option value="daily">日常任务</option>
-          <option value="other">其他任务</option>
-        </select>
-      </div>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        <input
-          className="composer-title"
-          ref={titleInput}
-          placeholder="标题"
-          aria-label="标题"
-          required
-          maxLength={120}
-          value={title}
-          readOnly={busy}
-          onChange={(event) => setTitle(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            if (event.ctrlKey) void submit();
-            else editor.current?.focus();
-          }}
-        />
-        <div className="editor" ref={host} />
-        <div className="composer-tools">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => fileInput.current?.click()}
+    <TaskWindowFrame title="快速记录">
+      <section className="composer task-window-editor">
+        <div className="composer-category">
+          <select
+            className="task-category"
+            aria-label="录入任务分类"
+            value={category}
+            onChange={(event) =>
+              setCategory(
+                event.currentTarget.value === "daily" ? "daily" : "other",
+              )
+            }
           >
-            <ImagePlus size={15} /> 插入图片
-          </button>
+            <option value="daily">日常任务</option>
+            <option value="other">其他任务</option>
+          </select>
+        </div>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
           <input
-            type="file"
-            hidden
-            multiple
-            ref={fileInput}
-            accept={imageTypes.join(",")}
-            onChange={(event) => {
-              if (editor.current && event.currentTarget.files)
-                insertImages(editor.current, [...event.currentTarget.files]);
-              event.currentTarget.value = "";
+            className="composer-title"
+            ref={titleInput}
+            placeholder="标题"
+            aria-label="标题"
+            required
+            maxLength={120}
+            value={title}
+            readOnly={busy}
+            onChange={(event) => setTitle(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.nativeEvent.isComposing)
+                return;
+              event.preventDefault();
+              if (event.ctrlKey) void submit();
+              else editor.current?.focus();
             }}
           />
-        </div>
-        {imageError && (
-          <p role="alert" className="composer-error">
-            {imageError}
-          </p>
-        )}
-        <button
-          className="submit"
-          type="submit"
-          disabled={!ready || !title.trim() || busy}
-          aria-keyshortcuts="Control+Enter"
-        >
-          <span>{busy ? "正在添加…" : "添加任务"}</span>
-          <span className="submit-shortcut" aria-hidden="true">
-            <kbd>Ctrl ↵</kbd>
-            <ArrowRight size={15} />
-          </span>
-        </button>
-      </form>
-    </section>
+          <div className="editor" ref={host} />
+          {imageError && (
+            <p role="alert" className="composer-error">
+              {imageError}
+            </p>
+          )}
+          <button
+            className="submit"
+            type="submit"
+            disabled={!title.trim() || busy}
+            aria-keyshortcuts="Control+Enter"
+          >
+            <span>{busy ? "正在添加…" : "添加任务"}</span>
+            <span className="submit-shortcut" aria-hidden="true">
+              <kbd>Ctrl ↵</kbd>
+              <ArrowRight size={15} />
+            </span>
+          </button>
+        </form>
+      </section>
+    </TaskWindowFrame>
   );
 }

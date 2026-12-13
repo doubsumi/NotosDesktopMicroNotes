@@ -8,6 +8,7 @@ export interface Task {
   parentId: string | null;
   category: TaskCategory;
   cancelled: boolean;
+  todayOrder: number;
 }
 
 export interface TaskImage {
@@ -47,7 +48,7 @@ export function createTask(
 }
 
 export function getTaskContent(id: string) {
-  return invoke<TaskContent>("get_task_content", { id });
+  return invoke<TaskContent & { title: string }>("get_task_content", { id });
 }
 
 export function openWebLink(url: string) {
@@ -58,8 +59,17 @@ export function actOnTask(id: string, action: TaskAction, historyDay?: string) {
   return invoke<void>("act_on_task", { id, action, historyDay });
 }
 
-export function moveTask(id: string, targetId: string, after: boolean) {
-  return invoke<void>("move_task", { id, targetId, after });
+export function moveTask(
+  id: string,
+  targetId: string,
+  after: boolean,
+  today: boolean,
+) {
+  return invoke<void>("move_task", { id, targetId, after, today });
+}
+
+export function openTaskWindow(taskId?: string) {
+  return invoke<void>("open_task_window", { taskId });
 }
 
 export function createSubtask(parentId: string, title: string) {

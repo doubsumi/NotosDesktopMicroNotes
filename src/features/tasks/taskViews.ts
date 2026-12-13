@@ -1,6 +1,6 @@
 import type { Task, TaskSnapshot } from "./taskApi";
 
-export type TaskPane = "daily" | "other" | "completed";
+export type TaskPane = "today" | "daily" | "other" | "completed";
 
 export interface TaskGroup {
   task: Task;
@@ -25,27 +25,31 @@ export function groupTasks(tasks: Task[]): TaskGroup[] {
 
 export function taskViews(snapshot: TaskSnapshot) {
   const handledToday = new Set<string>();
+  const completedToday = new Set<string>();
   const dates = new Map<string, Set<string>>();
   for (const event of snapshot.dailyEvents) {
     if (event.day === snapshot.day) handledToday.add(event.taskId);
     if (event.status !== "completed") continue;
+    if (event.day === snapshot.day) completedToday.add(event.taskId);
     const ids = dates.get(event.day);
     if (ids) ids.add(event.taskId);
     else dates.set(event.day, new Set([event.taskId]));
   }
 
   const daily: Task[] = [];
+  const today: Task[] = [];
   const other: Task[] = [];
   const completedOther: Task[] = [];
   for (const task of snapshot.tasks) {
     if (task.cancelled) continue;
     if (task.category === "daily") {
-      if (!handledToday.has(task.id)) daily.push(task);
+      daily.push({ ...task, completed: completedToday.has(task.id) });
     } else if (task.completed) {
       completedOther.push(task);
     } else {
       other.push(task);
     }
+    if (!task.completed && !handledToday.has(task.id)) today.push(task);
   }
 
   const byId = new Map(snapshot.tasks.map((task) => [task.id, task]));
@@ -59,5 +63,13 @@ export function taskViews(snapshot: TaskSnapshot) {
       });
       return { day, tasks };
     });
-  return { daily, other, completedOther, completedDaily };
+  today.sort((left, right) => right.todayOrder - left.todayOrder);
+  return {
+    today,
+    daily,
+    other,
+    completedOther,
+    completedDaily,
+    day: snapshot.day,
+  };
 }

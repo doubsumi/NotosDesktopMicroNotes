@@ -10,11 +10,13 @@ interface TaskListProps extends TaskActions {
   setPane: (pane: TaskPane) => void;
   loadFailed: boolean;
   pending: ReadonlySet<string>;
+  departing: ReadonlyMap<string, Task>;
   onRetry: () => void;
   onMove: (id: string, targetId: string, after: boolean) => void;
 }
 
 const panes: { id: TaskPane; label: string }[] = [
+  { id: "today", label: "今日任务" },
   { id: "daily", label: "日常任务" },
   { id: "other", label: "其他任务" },
   { id: "completed", label: "已完成任务" },
@@ -26,9 +28,11 @@ export function TaskList({
   setPane,
   loadFailed,
   pending,
+  departing,
   onRetry,
   onMove,
   onAction,
+  onOpen,
   onSave,
 }: TaskListProps) {
   const [dragged, setDragged] = useState<Task | null>(null);
@@ -44,8 +48,9 @@ export function TaskList({
       dragged !== null &&
       dragged.id !== task.id &&
       !pending.has(task.id) &&
-      dragged.category === task.category &&
-      dragged.parentId === task.parentId
+      (pane === "today" ||
+        (dragged.category === task.category &&
+          dragged.parentId === task.parentId))
     );
   }
 
@@ -60,6 +65,9 @@ export function TaskList({
     return (
       <div
         className="sortable-task"
+        data-departing={
+          pane === "today" && departing.has(task.id) ? "" : undefined
+        }
         data-drop={
           drop?.id === task.id ? (drop.after ? "after" : "before") : undefined
         }
@@ -98,6 +106,7 @@ export function TaskList({
           historyDay={historyDay}
           pending={pending.has(task.id)}
           onAction={onAction}
+          onOpen={onOpen}
           onSave={onSave}
           dragHandle={
             sortable ? (
@@ -109,7 +118,10 @@ export function TaskList({
                 draggable
                 onDragStart={(event) => {
                   event.dataTransfer.effectAllowed = "move";
-                  event.dataTransfer.setData("text/plain", task.id);
+                  event.dataTransfer.setData(
+                    "application/x-notos-task",
+                    task.id,
+                  );
                   setDragged(task);
                 }}
                 onDragEnd={endDrag}
@@ -156,8 +168,14 @@ export function TaskList({
     ));
   }
 
+  const todayById = new Map(views?.today.map((task) => [task.id, task]));
+  for (const [id, task] of departing) todayById.set(id, task);
+  const today = [...todayById.values()].sort(
+    (left, right) => right.todayOrder - left.todayOrder,
+  );
+  const showToday = pane === "today" && today.length > 0;
   const showDaily = pane === "daily" && !!views?.daily.length;
-  const showOther = pane !== "completed" && !!views?.other.length;
+  const showOther = pane === "other" && !!views?.other.length;
   const showCompleted =
     pane === "completed" &&
     !!(views?.completedDaily.length || views?.completedOther.length);
@@ -193,35 +211,42 @@ export function TaskList({
         <p className="empty" role="status">
           正在加载任务…
         </p>
-      ) : !(showDaily || showOther || showCompleted) ? (
+      ) : !(showToday || showDaily || showOther || showCompleted) ? (
         <p className="empty">
           {pane === "completed" ? "还没有已完成任务" : "还没有待办任务"}
         </p>
       ) : (
         <div className="task-scroll" key={pane}>
+          {showToday && (
+            <ul className="task-list" aria-label="今日任务">
+              {today.map((task) => (
+                <li className="task-group" key={task.id}>
+                  {renderCard(task, today)}
+                </li>
+              ))}
+            </ul>
+          )}
           {showDaily && (
             <ul className="task-list" aria-label="日常任务">
-              {renderGroups(views.daily)}
+              {renderGroups(views.daily, views.day)}
             </ul>
           )}
           {showOther && (
-            <div className="other-task-section">
-              {pane === "daily" && (
-                <h3 className="task-section-title">其他任务</h3>
-              )}
-              <ul className="task-list" aria-label="其他任务">
-                {renderGroups(views.other)}
-              </ul>
-            </div>
+            <ul className="task-list" aria-label="其他任务">
+              {renderGroups(views.other)}
+            </ul>
           )}
           {showCompleted && (
             <ul className="task-list" aria-label="已完成任务">
               {views.completedDaily.map(({ day, tasks }) => (
                 <li key={day} className="history-card task-group">
-                  <h3>
-                    <time dateTime={day}>{day}</time>
-                  </h3>
-                  <ul className="task-list">{renderGroups(tasks, day)}</ul>
+                  <details>
+                    <summary>
+                      <time dateTime={day}>{day}</time>
+                      <span>{tasks.length} 项</span>
+                    </summary>
+                    <ul className="task-list">{renderGroups(tasks, day)}</ul>
+                  </details>
                 </li>
               ))}
               {renderGroups(views.completedOther)}

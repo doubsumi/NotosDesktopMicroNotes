@@ -20,6 +20,7 @@ pub(crate) struct Image {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct TaskContent {
+    title: String,
     content_markdown: String,
     images: Vec<Image>,
 }
@@ -70,11 +71,13 @@ pub(super) fn save_images(
 }
 
 fn get_content(connection: &Connection, id: &str) -> Result<TaskContent, &'static str> {
-    let content_markdown = database(
+    let (title, content_markdown) = database(
         connection
-            .query_row("SELECT content_md FROM tasks WHERE id = ?1", [id], |row| {
-                row.get(0)
-            })
+            .query_row(
+                "SELECT title, content_md FROM tasks WHERE id = ?1",
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
             .optional(),
     )?
     .ok_or("task_not_found")?;
@@ -90,6 +93,7 @@ fn get_content(connection: &Connection, id: &str) -> Result<TaskContent, &'stati
         })
     }))?;
     Ok(TaskContent {
+        title,
         content_markdown,
         images: database(rows.collect())?,
     })

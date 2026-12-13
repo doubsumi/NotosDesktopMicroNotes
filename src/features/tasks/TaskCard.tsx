@@ -11,11 +11,11 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Task, TaskAction } from "./taskApi";
 import { TaskMenu, type MenuPosition } from "./TaskMenu";
-import { TaskDetails } from "./TaskDetails";
 
 export type EditKind = "note" | "subtask";
 
 export interface TaskActions {
+  onOpen: (id: string) => void;
   onAction: (id: string, action: TaskAction, historyDay?: string) => void;
   onSave: (
     id: string,
@@ -49,6 +49,7 @@ export function TaskCard({
   task,
   pending,
   onAction,
+  onOpen,
   onSave,
   historyDay,
   dragHandle,
@@ -61,7 +62,6 @@ export function TaskCard({
   const card = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const [menu, setMenu] = useState<MenuPosition | null>(null);
-  const [showDetails, setShowDetails] = useState(false);
   const [editing, setEditing] = useState<EditKind | null>(null);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -210,7 +210,7 @@ export function TaskCard({
           onClose={closeMenu}
           actions={[
             ...(task.hasContent
-              ? [{ label: "查看任务内容", run: () => setShowDetails(true) }]
+              ? [{ label: "查看任务内容", run: () => onOpen(task.id) }]
               : []),
             {
               label: task.completed ? "取消完成" : "标记完成",
@@ -235,27 +235,23 @@ export function TaskCard({
             ...(!task.completed
               ? [
                   {
-                    label: "取消此任务",
+                    label: "今日取消此任务",
                     run: () => onAction(task.id, "cancel"),
                   },
                 ]
               : []),
-            ...(task.category === "daily" && !task.completed
+            ...(!task.cancelled
               ? [
                   {
-                    label: "取消此日常任务",
+                    label:
+                      task.category === "daily"
+                        ? "将任务移出日常"
+                        : "移除此任务",
                     run: () => onAction(task.id, "retire"),
                   },
                 ]
               : []),
           ]}
-        />
-      )}
-      {showDetails && (
-        <TaskDetails
-          taskId={task.id}
-          title={task.title}
-          onClose={() => setShowDetails(false)}
         />
       )}
     </article>

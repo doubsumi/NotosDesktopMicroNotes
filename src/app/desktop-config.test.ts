@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import appConfig from "../../src-tauri/tauri.conf.json";
 import capability from "../../src-tauri/capabilities/main.json";
+import taskWindows from "../../src-tauri/capabilities/task-windows.json";
 import packageJson from "../../package.json";
 
 describe("desktop configuration", () => {
@@ -24,9 +25,12 @@ describe("desktop configuration", () => {
     expect(window.height).toBeGreaterThan(window.minHeight);
     expect(appConfig.app.security.capabilities).toEqual([
       capability.identifier,
+      taskWindows.identifier,
     ]);
     expect(capability.windows).toEqual([window.label]);
     expect(capability.permissions).toEqual([
+      "core:event:allow-listen",
+      "core:event:allow-unlisten",
       "core:window:allow-close",
       "core:window:allow-internal-toggle-maximize",
       "core:window:allow-minimize",
@@ -35,5 +39,6 @@ describe("desktop configuration", () => {
       "core:window:allow-start-resize-dragging",
       "core:window:allow-toggle-maximize",
     ]);
+    expect(taskWindows.windows).toEqual(["task-editor", "task-reader-*"]);
   });
 });

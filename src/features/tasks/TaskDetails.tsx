@@ -1,28 +1,18 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { useEffect, useState } from "react";
 import Markdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { getTaskContent, openWebLink, type TaskContent } from "./taskApi";
+import { TaskWindowFrame } from "../../app/TaskWindowFrame";
 
 const imageReference = /^attachment:(\d+)$/;
 
-export function TaskDetails({
-  taskId,
-  title,
-  onClose,
-}: {
-  taskId: string;
-  title: string;
-  onClose: () => void;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const label = useId();
-  const [content, setContent] = useState<TaskContent | null>(null);
+export function TaskDetails({ taskId }: { taskId: string }) {
+  const [content, setContent] = useState<
+    (TaskContent & { title: string }) | null
+  >(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const modal = dialog.current;
-    if (modal && !modal.open) modal.showModal();
     let cancelled = false;
     void getTaskContent(taskId).then(
       (result) => {
@@ -40,24 +30,7 @@ export function TaskDetails({
   const images = new Map(content?.images.map((image) => [image.id, image]));
 
   return (
-    <dialog
-      ref={dialog}
-      className="task-details"
-      aria-labelledby={label}
-      onClose={onClose}
-      onContextMenu={(event) => event.stopPropagation()}
-    >
-      <div className="task-details-heading">
-        <h2 id={label}>{title}</h2>
-        <button
-          type="button"
-          aria-label="关闭任务内容"
-          autoFocus
-          onClick={() => dialog.current?.close()}
-        >
-          <X size={17} />
-        </button>
-      </div>
+    <TaskWindowFrame title={content?.title ?? "任务内容"}>
       <div className="task-details-body">
         {error && (
           <p className="composer-error" role="alert">
@@ -115,6 +88,6 @@ export function TaskDetails({
           !error && <p role="status">正在加载任务内容…</p>
         )}
       </div>
-    </dialog>
+    </TaskWindowFrame>
   );
 }

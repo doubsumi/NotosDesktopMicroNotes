@@ -97,10 +97,29 @@ button:disabled {
 .workspace {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: 90px minmax(0, 1fr);
   gap: clamp(16px, 4vw, 24px);
   min-height: 0;
   padding: 10px 16px 16px;
+}
+
+.quick-entry-trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px 4px;
+  border: 1px dashed #dedede;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.quick-entry-trigger:hover {
+  background: var(--hover);
 }
 
 .pane {
@@ -146,6 +165,7 @@ button:disabled {
 
 .task-tags {
   display: flex;
+  flex-wrap: wrap;
   gap: 3px;
 }
 
@@ -176,22 +196,6 @@ button:disabled {
   box-shadow: var(--surface-shadow);
   color: var(--text);
   font: inherit;
-}
-
-.composer-tools button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 4px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.composer-tools button:hover:not(:disabled) {
-  background: var(--hover);
 }
 
 .composer-error {
@@ -291,16 +295,20 @@ button:disabled {
   list-style: none;
 }
 
-.task-section-title,
-.history-card h3 {
-  margin: 0 0 6px;
+.history-card summary {
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
+  cursor: pointer;
 }
 
-.task-list + .other-task-section {
-  margin-top: 13px;
+.history-card summary span {
+  float: inline-end;
+  font-weight: 400;
+}
+
+.history-card details[open] > .task-list {
+  margin-top: 9px;
 }
 
 .history-card {
@@ -311,6 +319,29 @@ button:disabled {
 
 .sortable-task {
   position: relative;
+}
+
+.sortable-task[data-departing] {
+  animation: complete-and-move 500ms ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes complete-and-move {
+  0%,
+  48% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sortable-task[data-departing] {
+    animation: none;
+  }
 }
 
 .sortable-task[data-drop]::after {
@@ -381,37 +412,27 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
-.task-details {
-  width: min(480px, calc(100vw - 36px));
-  max-height: calc(100vh - 38px);
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
+.task-window {
+  display: flex;
+  height: 100vh;
+  flex-direction: column;
   background: var(--background);
   color: var(--text);
-  box-shadow: 0 12px 36px #0003;
-}
-
-.task-details[open] {
-  display: flex;
-  flex-direction: column;
-}
-
-.task-details::backdrop {
-  background: #0004;
 }
 
 .task-details-heading {
   display: flex;
+  flex: none;
   align-items: flex-start;
   gap: 10px;
   padding: 12px 14px 8px;
 }
 
-.task-details-heading h2 {
+.task-details-heading h1 {
   flex: 1;
   min-width: 0;
   margin: 0;
+  font-size: 19px;
   overflow-wrap: anywhere;
 }
 
@@ -429,9 +450,36 @@ button:disabled {
 }
 
 .task-details-body {
+  flex: 1;
   min-height: 0;
-  padding: 2px 14px 14px;
+  padding: 6px 22px 22px;
   overflow: auto;
+}
+
+.task-window-editor {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 8px;
+  padding: 3px 14px 14px;
+}
+
+.composer-category {
+  align-self: flex-end;
+}
+
+.task-window-editor .cm-scroller {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+}
+
+.task-markdown {
+  line-height: 1.65;
+}
+
+.task-markdown :is(h1, h2, h3) {
+  margin-bottom: 0.55em;
+  font-size: 1.18em;
 }
 
 .task-markdown img {
