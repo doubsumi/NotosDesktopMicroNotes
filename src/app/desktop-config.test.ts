@@ -18,7 +18,7 @@ describe("desktop configuration", () => {
       alwaysOnTop: true,
       decorations: false,
       backgroundColor: "#ffffff",
-      width: 540,
+      width: 414,
       height: 360,
     });
     expect(window.width).toBeGreaterThan(window.minWidth);

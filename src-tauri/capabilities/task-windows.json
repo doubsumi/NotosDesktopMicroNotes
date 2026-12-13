@@ -3,5 +3,10 @@
   "identifier": "task-windows",
   "description": "Native controls for centered task windows.",
   "windows": ["task-editor", "task-reader-*"],
-  "permissions": ["core:window:allow-close", "core:window:allow-start-dragging"]
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging"
+  ]
 }

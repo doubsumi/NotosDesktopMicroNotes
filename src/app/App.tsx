@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { Plus } from "lucide-react";
+import { Moon, Plus, Settings, Sun } from "lucide-react";
 import {
   actOnTask,
   createSubtask,
@@ -16,13 +16,20 @@ import type { EditKind } from "../features/tasks/TaskCard";
 import { TaskList } from "../features/tasks/TaskList";
 import { taskViews, type TaskPane } from "../features/tasks/taskViews";
 import { WindowBar } from "./WindowBar";
+import { SettingsPanel } from "./SettingsPanel";
+import type { useTheme } from "./useTheme";
 
-export function App() {
+export function App({
+  theme,
+  pending: themePending,
+  toggleTheme,
+}: ReturnType<typeof useTheme>) {
   const [snapshot, setSnapshot] = useState<TaskSnapshot | null>(null);
   const [pane, setPane] = useState<TaskPane>("today");
   const [loadFailed, setLoadFailed] = useState(false);
   const [pending, setPending] = useState<Set<string>>(() => new Set());
   const [feedback, setFeedback] = useState("");
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [departing, setDeparting] = useState<Map<string, Task>>(new Map());
   const loadSequence = useRef(0);
   const busyIds = useRef(new Set<string>());
@@ -145,6 +152,8 @@ export function App() {
     void openTaskWindow(taskId).catch(() => setFeedback("无法打开任务窗口。"));
   }
 
+  const themeLabel = theme === "night" ? "切换到白昼模式" : "切换到黑夜模式";
+
   return (
     <div className="app-shell">
       <WindowBar active={views?.today.length ?? null} onError={setFeedback} />
@@ -153,9 +162,11 @@ export function App() {
           <button
             type="button"
             className="quick-entry-trigger"
+            title="快速记录"
+            aria-label="快速记录"
             onClick={() => showTaskWindow()}
           >
-            <Plus size={16} aria-hidden="true" /> 快速记录
+            <Plus size={17} aria-hidden="true" />
           </button>
         </aside>
         <TaskList
@@ -186,6 +197,35 @@ export function App() {
           {feedback}
         </p>
       )}
+      <footer className="utility-bar">
+        <button
+          type="button"
+          className="utility-button"
+          title="设置"
+          aria-label="设置"
+          aria-haspopup="dialog"
+          onClick={() => setSettingsOpen(true)}
+        >
+          <Settings size={16} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="utility-button"
+          title={themeLabel}
+          aria-label={themeLabel}
+          disabled={themePending}
+          onClick={() =>
+            void toggleTheme().catch(() => setFeedback("无法保存显示模式。"))
+          }
+        >
+          {theme === "night" ? (
+            <Sun size={16} aria-hidden="true" />
+          ) : (
+            <Moon size={16} aria-hidden="true" />
+          )}
+        </button>
+      </footer>
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
     </div>
   );
 }

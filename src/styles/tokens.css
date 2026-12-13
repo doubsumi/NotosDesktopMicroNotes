@@ -6,6 +6,49 @@
   --subtle: #757575;
   --hover: #f4f4f4;
   --focus: #666;
+  --focus-ring: #00000040;
+  --soft: #f4f4f4;
+  --border: #dedede;
+  --danger: #8b2828;
+  --link: #23558b;
+  --done-background: #eaf5ec;
+  --done-text: #4e6553;
+  --button-background: #080808;
+  --button-text: #fff;
+  --button-hover: #242424;
+  --button-disabled: #aaa;
+  --checkbox: #171717;
+  --syntax-heading: #6343a2;
+  --syntax-link: #23558b;
+  --syntax-code: #286048;
+  --popover-shadow: 0 4px 18px #0002, 0 0 0 1px #0001;
   --surface-shadow:
     0 1px 3px #0000000b, 0 2px 10px #0000000a, 0 0 0 1px #0000000a;
+}
+
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --background: #1b1c20;
+  --text: #f1f1f4;
+  --muted: #b8b9c2;
+  --subtle: #a1a3ac;
+  --hover: #34363e;
+  --focus: #a4b5db;
+  --focus-ring: #a4b5db70;
+  --soft: #282a31;
+  --border: #41434c;
+  --danger: #ffaaaa;
+  --link: #9cbfff;
+  --done-background: #24382c;
+  --done-text: #b8dec2;
+  --button-background: #dedfe6;
+  --button-text: #16181c;
+  --button-hover: #f4f4f8;
+  --button-disabled: #626471;
+  --checkbox: #c2ccdf;
+  --syntax-heading: #c7aff9;
+  --syntax-link: #9cbfff;
+  --syntax-code: #a9d1b0;
+  --popover-shadow: 0 6px 20px #0008, 0 0 0 1px var(--border);
+  --surface-shadow: 0 1px 4px #0005, 0 0 0 1px var(--border);
 }
