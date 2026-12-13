@@ -47,7 +47,7 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 
 ## 开发进度
 
-当前版本使用纯白双栏和自定义标题栏，支持默认置顶、拖动、调整尺寸，以及 Markdown 快速录入。点击「添加任务」或按 `Ctrl+Enter` 后，列表项和独立文本行会生成任务。通过右侧复选框完成或重新打开任务，任务内容与状态保存在本机 SQLite 数据库中。
+当前版本使用纯白双栏和自定义标题栏，支持默认置顶、拖动、调整尺寸，以及 Markdown 快速录入。填写标题和可选正文后，点击「添加任务」或按 `Ctrl+Enter` 创建一条任务。可插入本地图片或粘贴剪贴板图片。右键选择「查看任务内容」阅读有正文的任务。任务内容与状态保存在本机 SQLite 数据库中。
 
 [实现记录](docs/implementation-notes.md)说明当前范围和验证环境。[设计与实现交接文档](docs/DesktopMicroNotes_设计与实现交接文档_v1.0.md)保留产品需求及 MVP 里程碑。
 

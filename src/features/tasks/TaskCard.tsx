@@ -11,6 +11,7 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Task, TaskAction } from "./taskApi";
 import { TaskMenu, type MenuPosition } from "./TaskMenu";
+import { TaskDetails } from "./TaskDetails";
 
 export type EditKind = "note" | "subtask";
 
@@ -60,6 +61,7 @@ export function TaskCard({
   const card = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const [menu, setMenu] = useState<MenuPosition | null>(null);
+  const [showDetails, setShowDetails] = useState(false);
   const [editing, setEditing] = useState<EditKind | null>(null);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -146,7 +148,7 @@ export function TaskCard({
               aria-hidden="true"
             />
           )}
-          <TaskContent source={task.contentMarkdown} />
+          <span className="task-card-title">{task.title}</span>
         </div>
         {task.noteMarkdown && editing !== "note" && (
           <TaskContent source={task.noteMarkdown} note />
@@ -182,6 +184,7 @@ export function TaskCard({
               ref={input}
               value={text}
               rows={2}
+              maxLength={editing === "subtask" ? 120 : undefined}
               disabled={saving}
               onChange={(event) => setText(event.currentTarget.value)}
             />
@@ -206,6 +209,9 @@ export function TaskCard({
           position={menu}
           onClose={closeMenu}
           actions={[
+            ...(task.hasContent
+              ? [{ label: "查看任务内容", run: () => setShowDetails(true) }]
+              : []),
             {
               label: task.completed ? "取消完成" : "标记完成",
               run: () =>
@@ -243,6 +249,13 @@ export function TaskCard({
                 ]
               : []),
           ]}
+        />
+      )}
+      {showDetails && (
+        <TaskDetails
+          taskId={task.id}
+          title={task.title}
+          onClose={() => setShowDetails(false)}
         />
       )}
     </article>

@@ -158,18 +158,46 @@ button:disabled {
   background: #e8e8e8;
 }
 
-.composer-hint {
-  margin: 0 0 11px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
 .composer form {
   display: flex;
   flex: 1;
   min-height: 0;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
+}
+
+.composer-title {
+  width: 100%;
+  min-height: 30px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--background);
+  box-shadow: var(--surface-shadow);
+  color: var(--text);
+  font: inherit;
+}
+
+.composer-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.composer-tools button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.composer-error {
+  margin: 0;
+  color: #8b2828;
+  font-size: 12px;
 }
 
 .editor {
@@ -346,6 +374,86 @@ button:disabled {
   display: flex;
   align-items: flex-start;
   gap: 5px;
+}
+
+.task-card-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.task-details {
+  width: min(480px, calc(100vw - 36px));
+  max-height: calc(100vh - 38px);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--background);
+  color: var(--text);
+  box-shadow: 0 12px 36px #0003;
+}
+
+.task-details[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.task-details::backdrop {
+  background: #0004;
+}
+
+.task-details-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px 8px;
+}
+
+.task-details-heading h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.task-details-heading button {
+  display: grid;
+  flex: none;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: var(--hover);
+  color: var(--text);
+}
+
+.task-details-body {
+  min-height: 0;
+  padding: 2px 14px 14px;
+  overflow: auto;
+}
+
+.task-markdown img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.task-markdown pre {
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--hover);
+}
+
+.markdown-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #23558b;
+  text-align: start;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
 }
 
 .task-copy {

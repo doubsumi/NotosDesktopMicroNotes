@@ -4,7 +4,8 @@ import { groupTasks, taskViews } from "./taskViews";
 
 const task = (id: string, props: Partial<Task> = {}): Task => ({
   id,
-  contentMarkdown: id,
+  title: id,
+  hasContent: false,
   parentId: null,
   noteMarkdown: "",
   category: "daily",

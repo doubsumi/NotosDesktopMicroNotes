@@ -1,12 +1,24 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { TaskInput } from "./splitMarkdown";
-
-export interface Task extends TaskInput {
+export interface Task {
   id: string;
+  title: string;
+  completed: boolean;
+  hasContent: boolean;
   noteMarkdown: string;
   parentId: string | null;
   category: TaskCategory;
   cancelled: boolean;
+}
+
+export interface TaskImage {
+  id: number;
+  mimeType: string;
+  dataBase64: string;
+}
+
+export interface TaskContent {
+  contentMarkdown: string;
+  images: TaskImage[];
 }
 
 export type TaskCategory = "daily" | "other";
@@ -26,8 +38,20 @@ export function listTasks() {
   return invoke<TaskSnapshot>("list_tasks");
 }
 
-export function createTasks(tasks: TaskInput[], category: TaskCategory) {
-  return invoke<void>("create_tasks", { tasks, category });
+export function createTask(
+  title: string,
+  content: TaskContent,
+  category: TaskCategory,
+) {
+  return invoke<void>("create_task", { task: { title, ...content }, category });
+}
+
+export function getTaskContent(id: string) {
+  return invoke<TaskContent>("get_task_content", { id });
+}
+
+export function openWebLink(url: string) {
+  return invoke<void>("open_web_link", { url });
 }
 
 export function actOnTask(id: string, action: TaskAction, historyDay?: string) {
@@ -38,8 +62,8 @@ export function moveTask(id: string, targetId: string, after: boolean) {
   return invoke<void>("move_task", { id, targetId, after });
 }
 
-export function createSubtask(parentId: string, contentMarkdown: string) {
-  return invoke<void>("create_subtask", { parentId, contentMarkdown });
+export function createSubtask(parentId: string, title: string) {
+  return invoke<void>("create_subtask", { parentId, title });
 }
 
 export function updateTaskNote(id: string, noteMarkdown: string) {

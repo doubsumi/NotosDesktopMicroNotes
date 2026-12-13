@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Composer } from "../features/composer/Composer";
-import { splitMarkdown } from "../features/tasks/splitMarkdown";
 import {
   actOnTask,
   createSubtask,
-  createTasks,
+  createTask,
   listTasks,
   moveTask,
   updateTaskNote,
   type TaskAction,
   type TaskCategory,
+  type TaskContent,
   type TaskSnapshot,
 } from "../features/tasks/taskApi";
 import type { EditKind } from "../features/tasks/TaskCard";
@@ -65,24 +65,25 @@ export function App() {
     };
   }, [refresh]);
 
-  async function submit(source: string, category: TaskCategory) {
+  async function submit(
+    title: string,
+    content: TaskContent,
+    category: TaskCategory,
+  ) {
     setFeedback("");
     try {
-      const items = splitMarkdown(source);
-      if (!items.length) {
-        setFeedback("请输入至少一项任务。");
-        return false;
-      }
-      await createTasks(items, category);
+      await createTask(title, content, category);
       if (category === "daily") setPane("daily");
       else setPane((value) => (value === "completed" ? "other" : value));
       await refresh();
       return true;
     } catch (error) {
       setFeedback(
-        error === "invalid_tasks"
-          ? "每次最多添加 100 项，每项最多 64 KB。"
-          : "任务保存失败，输入内容已保留。",
+        error === "invalid_task"
+          ? "标题限 120 字，正文限 64 KB。"
+          : error === "invalid_images"
+            ? "无法保存图片，请检查文件格式和大小。"
+            : "任务保存失败，输入内容已保留。",
       );
       return false;
     }
@@ -114,8 +115,10 @@ export function App() {
       else await updateTaskNote(id, text);
       await refresh();
     } catch (error) {
-      return error === "invalid_note" || error === "invalid_tasks"
-        ? "内容最多 64 KB。"
+      return error === "invalid_note" || error === "invalid_task"
+        ? kind === "subtask"
+          ? "标题限单行 120 字。"
+          : "备注最多 64 KB。"
         : "保存失败，输入内容已保留。";
     }
   }
