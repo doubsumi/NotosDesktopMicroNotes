@@ -119,6 +119,45 @@ button:disabled {
   letter-spacing: -0.02em;
 }
 
+.pane-heading {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.pane-heading h2 {
+  margin: 0;
+}
+
+.task-category,
+.task-tags button {
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: #f3f3f3;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.task-tags {
+  display: flex;
+  gap: 3px;
+}
+
+.task-tags button[aria-pressed="true"] {
+  background: #171717;
+  color: #fff;
+}
+
+.task-tags button[aria-pressed="false"]:hover {
+  background: #e8e8e8;
+}
+
 .composer-hint {
   margin: 0 0 11px;
   color: var(--muted);
@@ -210,13 +249,74 @@ button:disabled {
     sans-serif;
 }
 
-.task-list {
+.task-scroll {
   min-height: 0;
-  margin: 0 -5px 0 -5px;
+  margin: 0 -5px;
   padding: 3px 5px 8px;
   overflow: auto;
-  list-style: none;
   scrollbar-width: thin;
+}
+
+.task-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-section-title,
+.history-card h3 {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.task-list + .other-task-section {
+  margin-top: 13px;
+}
+
+.history-card {
+  padding: 9px;
+  border-radius: 10px;
+  background: #f6f6f6;
+}
+
+.sortable-task {
+  position: relative;
+}
+
+.sortable-task[data-drop]::after {
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: #646464;
+  content: "";
+  pointer-events: none;
+}
+
+.sortable-task[data-drop="before"]::after {
+  top: -4px;
+}
+.sortable-task[data-drop="after"]::after {
+  bottom: -4px;
+}
+
+.task-grip {
+  display: grid;
+  width: 14px;
+  height: 19px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #757575;
+  cursor: grab;
+}
+
+.task-grip:active {
+  cursor: grabbing;
 }
 
 .task {
@@ -235,11 +335,11 @@ button:disabled {
 }
 
 .task[data-completed="true"] {
-  background: #fcfcfc;
+  background: #eaf5ec;
 }
 
 .task[data-completed="true"] .task-copy {
-  color: #757575;
+  color: #4e6553;
 }
 
 .task-title {
@@ -254,12 +354,15 @@ button:disabled {
 
 .task-note {
   margin-top: 5px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: #f1f1f1;
   color: var(--muted);
   font-size: 12px;
 }
 
 .task[data-completed="true"] .task-note {
-  color: #757575;
+  color: var(--muted);
 }
 
 .task-status {
@@ -273,7 +376,7 @@ button:disabled {
   padding: 1px 4px;
   border: 1px solid currentColor;
   border-radius: 3px;
-  color: #777;
+  color: #507258;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -386,6 +489,10 @@ button:disabled {
   margin: 2px 0 0;
   accent-color: #171717;
   cursor: pointer;
+}
+
+.task[data-completed="true"] .task-check {
+  pointer-events: none;
 }
 
 .task-content {

@@ -1,14 +1,21 @@
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { CornerDownRight } from "lucide-react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import type { Task } from "./taskApi";
+import type { Task, TaskAction } from "./taskApi";
 import { TaskMenu, type MenuPosition } from "./TaskMenu";
 
 export type EditKind = "note" | "subtask";
 
 export interface TaskActions {
-  onToggle: (id: string, completed: boolean) => void;
+  onAction: (id: string, action: TaskAction, historyDay?: string) => void;
   onSave: (
     id: string,
     kind: EditKind,
@@ -40,11 +47,15 @@ const TaskContent = memo(function TaskContent({
 export function TaskCard({
   task,
   pending,
-  onToggle,
+  onAction,
   onSave,
+  historyDay,
+  dragHandle,
 }: TaskActions & {
   task: Task;
   pending: boolean;
+  historyDay?: string;
+  dragHandle?: ReactNode;
 }) {
   const card = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -142,6 +153,7 @@ export function TaskCard({
         )}
       </div>
       <div className="task-status">
+        {dragHandle}
         {task.completed && (
           <span className="completion-stamp" aria-hidden="true">
             已完成
@@ -150,10 +162,10 @@ export function TaskCard({
         <input
           className="task-check"
           type="checkbox"
-          aria-label={task.completed ? "取消完成" : "完成任务"}
+          aria-label={task.completed ? "已完成，右键可取消完成" : "完成任务"}
           checked={task.completed}
-          disabled={pending}
-          onChange={(event) => onToggle(task.id, event.currentTarget.checked)}
+          disabled={task.completed || pending}
+          onChange={() => onAction(task.id, "complete")}
         />
       </div>
       {editing && (
@@ -196,15 +208,40 @@ export function TaskCard({
           actions={[
             {
               label: task.completed ? "取消完成" : "标记完成",
-              run: () => onToggle(task.id, !task.completed),
+              run: () =>
+                onAction(
+                  task.id,
+                  task.completed ? "reopen" : "complete",
+                  historyDay,
+                ),
             },
-            ...(!isSubtask
+            ...(!isSubtask && !task.cancelled
               ? [{ label: "添加子任务", run: () => edit("subtask") }]
               : []),
-            {
-              label: task.noteMarkdown ? "编辑备注" : "添加备注",
-              run: () => edit("note"),
-            },
+            ...(!task.cancelled
+              ? [
+                  {
+                    label: task.noteMarkdown ? "编辑备注" : "添加备注",
+                    run: () => edit("note"),
+                  },
+                ]
+              : []),
+            ...(!task.completed
+              ? [
+                  {
+                    label: "取消此任务",
+                    run: () => onAction(task.id, "cancel"),
+                  },
+                ]
+              : []),
+            ...(task.category === "daily" && !task.completed
+              ? [
+                  {
+                    label: "取消此日常任务",
+                    run: () => onAction(task.id, "retire"),
+                  },
+                ]
+              : []),
           ]}
         />
       )}

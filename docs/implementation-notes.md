@@ -27,3 +27,9 @@
 - Linux Mint Sticky 的单栏默认窗口是 250 × 200，Xfce Notes 是 300 × 380。应用需要同时容纳录入区和任务区，因此默认采用 540 × 360 logical px，最小 460 × 320。默认面积比原来的 720 × 500 减少 46%。[Linux Mint Sticky 配置](https://github.com/linuxmint/sticky/blob/master/usr/share/glib-2.0/schemas/org.x.sticky.gschema.xml) · [Xfce Notes 源码](https://gitlab.xfce.org/panel-plugins/xfce4-notes-plugin/-/blob/master/lib/window.vala)
 - 右键菜单提供完成切换、添加或编辑 Markdown 备注，以及给主任务添加一级子任务。子任务作为下方的独立卡片，完成状态单独记录。
 - 备注使用原有 SQLite 字段。数据库版本 2 为子任务增加可空的父任务外键，已有任务在迁移后作为主任务保留。
+
+## 日常任务与完成历史
+
+- 数据库版本 3 将已有任务迁入「其他任务」。新建任务默认选「日常任务」。子任务继承主任务的分类，并拥有独立的完成记录。
+- 日常任务按系统本地日期刷新。「取消此任务」仅跳过今天，「取消此日常任务」停用该任务及其子任务，并保留已记录的每日完成历史。「其他任务」的取消将所选任务及其子任务移出列表。
+- 拖动顺序保存在 SQLite。主任务在同一分类中排序，子任务在同一主任务下排序。「日常任务」面板始终将「其他任务」放在下方。

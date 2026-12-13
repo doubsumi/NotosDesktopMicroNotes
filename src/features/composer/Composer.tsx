@@ -8,10 +8,11 @@ import {
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
 import { ArrowRight } from "lucide-react";
+import type { TaskCategory } from "../tasks/taskApi";
 
 interface ComposerProps {
   ready: boolean;
-  onSubmit: (source: string) => Promise<boolean>;
+  onSubmit: (source: string, category: TaskCategory) => Promise<boolean>;
 }
 
 export function Composer({ ready, onSubmit }: ComposerProps) {
@@ -21,6 +22,7 @@ export function Composer({ ready, onSubmit }: ComposerProps) {
   const saving = useRef(false);
   const [hasText, setHasText] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [category, setCategory] = useState<TaskCategory>("daily");
 
   async function submit() {
     const view = editor.current;
@@ -30,7 +32,7 @@ export function Composer({ ready, onSubmit }: ComposerProps) {
     saving.current = true;
     setBusy(true);
     try {
-      const saved = await onSubmit(source);
+      const saved = await onSubmit(source, category);
       if (editor.current !== view) return;
       if (saved && view.state.doc.toString() === source) {
         view.dispatch({ changes: { from: 0, to: view.state.doc.length } });
@@ -87,7 +89,22 @@ export function Composer({ ready, onSubmit }: ComposerProps) {
 
   return (
     <section className="pane composer" aria-labelledby="composer-heading">
-      <h2 id="composer-heading">快速记录</h2>
+      <div className="pane-heading">
+        <h2 id="composer-heading">快速记录</h2>
+        <select
+          className="task-category"
+          aria-label="录入任务分类"
+          value={category}
+          onChange={(event) =>
+            setCategory(
+              event.currentTarget.value === "daily" ? "daily" : "other",
+            )
+          }
+        >
+          <option value="daily">日常任务</option>
+          <option value="other">其他任务</option>
+        </select>
+      </div>
       <p className="composer-hint" id="composer-hint">
         支持 Markdown，一行一项。
       </p>

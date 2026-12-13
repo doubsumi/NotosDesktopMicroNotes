@@ -13,6 +13,7 @@ describe("desktop configuration", () => {
     const [window] = appConfig.app.windows;
     expect(window).toMatchObject({
       resizable: true,
+      dragDropEnabled: false,
       alwaysOnTop: true,
       decorations: false,
       backgroundColor: "#ffffff",
