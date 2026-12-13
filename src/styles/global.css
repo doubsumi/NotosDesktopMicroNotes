@@ -1,0 +1,40 @@
+@import "./tokens.css";
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  background: var(--background);
+  color: var(--text);
+}
+
+.workspace {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+}
+
+.pane {
+  min-width: 0;
+  padding: 24px;
+}
+
+.pane:first-child {
+  background: var(--paper);
+  border-inline-end: 1px solid var(--line);
+}
+
+h1,
+h2 {
+  margin: 0 0 16px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+p {
+  color: var(--muted);
+}
