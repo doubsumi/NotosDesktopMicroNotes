@@ -1,4 +1,5 @@
 mod platform;
+mod settings;
 mod task_windows;
 mod tasks;
 
@@ -6,6 +7,7 @@ use tauri::Manager;
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_autostart::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             tasks::schedule::list_tasks,
             tasks::create_task,
@@ -15,7 +17,11 @@ pub fn run() {
             tasks::content::open_web_link,
             tasks::schedule::act_on_task,
             tasks::schedule::move_task,
-            task_windows::open_task_window
+            task_windows::open_task_window,
+            settings::get_autostart,
+            settings::set_autostart,
+            settings::get_theme,
+            settings::set_theme
         ])
         .setup(|app| {
             app.manage(tasks::TaskStore(app.path().app_data_dir()?));

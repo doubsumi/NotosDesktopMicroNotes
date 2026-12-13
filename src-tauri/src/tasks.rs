@@ -72,7 +72,7 @@ pub(crate) struct Task {
 pub(crate) struct TaskStore(pub PathBuf);
 
 impl TaskStore {
-    async fn run<T: Send + 'static>(
+    pub(crate) async fn run<T: Send + 'static>(
         &self,
         operation: impl FnOnce(&mut Connection) -> Result<T, &'static str> + Send + 'static,
     ) -> Result<T, &'static str> {
@@ -93,12 +93,12 @@ impl TaskStore {
     }
 }
 
-fn database<T>(result: rusqlite::Result<T>) -> Result<T, &'static str> {
+pub(crate) fn database<T>(result: rusqlite::Result<T>) -> Result<T, &'static str> {
     result.map_err(|_| "database_error")
 }
 
-fn migrate(connection: &mut Connection) -> Result<(), &'static str> {
-    const CURRENT_VERSION: i32 = 5;
+pub(crate) fn migrate(connection: &mut Connection) -> Result<(), &'static str> {
+    const CURRENT_VERSION: i32 = 6;
     fn version(connection: &Connection) -> Result<i32, &'static str> {
         database(connection.pragma_query_value(None, "user_version", |row| row.get(0)))
     }
@@ -125,8 +125,11 @@ fn migrate(connection: &mut Connection) -> Result<(), &'static str> {
     if version < 4 {
         database(transaction.execute_batch(include_str!("../migrations/004_task_content.sql")))?;
     }
-    if version < CURRENT_VERSION {
+    if version < 5 {
         database(transaction.execute_batch(include_str!("../migrations/005_today_order.sql")))?;
+    }
+    if version < CURRENT_VERSION {
+        database(transaction.execute_batch(include_str!("../migrations/006_preferences.sql")))?;
         database(transaction.pragma_update(None, "user_version", CURRENT_VERSION))?;
     }
     database(transaction.commit())
