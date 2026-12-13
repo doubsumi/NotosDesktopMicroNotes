@@ -1,31 +1,13 @@
-import { memo } from "react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { TaskCard, type TaskActions } from "./TaskCard";
 import type { Task } from "./taskApi";
 
-interface TaskListProps {
+interface TaskListProps extends TaskActions {
   tasks: Task[];
   loading: boolean;
   loadFailed: boolean;
   pending: ReadonlySet<string>;
   onRetry: () => void;
-  onToggle: (id: string, completed: boolean) => void;
 }
-
-const TaskContent = memo(function TaskContent({ source }: { source: string }) {
-  return (
-    <div className="task-content">
-      <Markdown
-        skipHtml
-        remarkPlugins={[remarkGfm]}
-        disallowedElements={["img"]}
-        components={{ a: ({ children }) => <span>{children}</span> }}
-      >
-        {source}
-      </Markdown>
-    </div>
-  );
-});
 
 export function TaskList({
   tasks,
@@ -34,7 +16,16 @@ export function TaskList({
   pending,
   onRetry,
   onToggle,
+  onSave,
 }: TaskListProps) {
+  const children = new Map<string | null, Task[]>();
+  for (const task of tasks) {
+    const siblings = children.get(task.parentId);
+    if (siblings) siblings.push(task);
+    else children.set(task.parentId, [task]);
+  }
+  const rootTasks = children.get(null) ?? [];
+
   return (
     <section className="pane tasks" aria-labelledby="tasks-heading">
       <h2 id="tasks-heading">我的任务</h2>
@@ -49,23 +40,32 @@ export function TaskList({
             重试
           </button>
         </div>
-      ) : tasks.length === 0 ? (
+      ) : rootTasks.length === 0 ? (
         <p className="empty">还没有任务</p>
       ) : (
         <ul className="task-list">
-          {tasks.map((task) => (
-            <li key={task.id} className="task" data-completed={task.completed}>
-              <TaskContent source={task.contentMarkdown} />
-              <input
-                className="task-check"
-                type="checkbox"
-                aria-label={task.completed ? "重新打开任务" : "完成任务"}
-                checked={task.completed}
-                disabled={pending.has(task.id)}
-                onChange={(event) =>
-                  onToggle(task.id, event.currentTarget.checked)
-                }
+          {rootTasks.map((task) => (
+            <li key={task.id} className="task-group">
+              <TaskCard
+                task={task}
+                pending={pending.has(task.id)}
+                onToggle={onToggle}
+                onSave={onSave}
               />
+              {children.has(task.id) && (
+                <ul className="subtasks" aria-label="子任务">
+                  {children.get(task.id)?.map((child) => (
+                    <li key={child.id}>
+                      <TaskCard
+                        task={child}
+                        pending={pending.has(child.id)}
+                        onToggle={onToggle}
+                        onSave={onSave}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           ))}
         </ul>

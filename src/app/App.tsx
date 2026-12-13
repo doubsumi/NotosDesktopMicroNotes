@@ -2,11 +2,14 @@ import { useEffect, useState } from "react";
 import { Composer } from "../features/composer/Composer";
 import { splitMarkdown } from "../features/tasks/splitMarkdown";
 import {
+  createSubtask,
   createTasks,
   listTasks,
   setTaskCompleted,
+  updateTaskNote,
   type Task,
 } from "../features/tasks/taskApi";
+import type { EditKind } from "../features/tasks/TaskCard";
 import { TaskList } from "../features/tasks/TaskList";
 import { WindowBar } from "./WindowBar";
 
@@ -60,7 +63,9 @@ export function App() {
       const updated = await setTaskCompleted(id, completed);
       setTasks(
         (current) =>
-          current?.map((task) => (task.id === id ? updated : task)) ?? null,
+          current?.map((task) =>
+            task.id === id ? { ...task, completed: updated.completed } : task,
+          ) ?? null,
       );
     } catch {
       setFeedback("完成状态更新失败，请重试。");
@@ -70,6 +75,27 @@ export function App() {
         next.delete(id);
         return next;
       });
+    }
+  }
+
+  async function saveTaskDetails(id: string, kind: EditKind, text: string) {
+    try {
+      if (kind === "subtask") {
+        const child = await createSubtask(id, text);
+        setTasks((current) => [...(current ?? []), child]);
+      } else {
+        const noteMarkdown = await updateTaskNote(id, text);
+        setTasks(
+          (current) =>
+            current?.map((task) =>
+              task.id === id ? { ...task, noteMarkdown } : task,
+            ) ?? null,
+        );
+      }
+    } catch (error) {
+      return error === "invalid_note" || error === "invalid_tasks"
+        ? "内容最多 64 KB。"
+        : "保存失败，输入内容已保留。";
     }
   }
 
@@ -91,6 +117,7 @@ export function App() {
             setLoadAttempt((attempt) => attempt + 1);
           }}
           onToggle={(id, completed) => void toggle(id, completed)}
+          onSave={saveTaskDetails}
         />
       </main>
       {feedback && (

@@ -20,4 +20,10 @@
 
 - 纯白自定义标题栏和双栏工作区用留白区分。主窗口只开放标题栏操作所需的 Tauri 窗口权限。
 - 主动提交后，顶层 Markdown 列表项和可独立阅读的文本行分别生成任务。子列表、代码块和表格保持整体，GFM 列表的勾选状态映射到任务右侧复选框。新批次排在顶部，同批次按输入顺序排列。
-- Rust 以事务批量写入任务，通过 SQLite 持久化任务和完成状态。数据库部署在 Tauri 用户数据目录。正文编辑、备注与草稿保存待实现。
+- Rust 以事务批量写入任务，通过 SQLite 持久化任务和完成状态。数据库部署在 Tauri 用户数据目录。正文编辑与草稿保存待实现。
+
+## 紧凑窗口与任务操作
+
+- Linux Mint Sticky 的单栏默认窗口是 250 × 200，Xfce Notes 是 300 × 380。应用需要同时容纳录入区和任务区，因此默认采用 540 × 360 logical px，最小 460 × 320。默认面积比原来的 720 × 500 减少 46%。[Linux Mint Sticky 配置](https://github.com/linuxmint/sticky/blob/master/usr/share/glib-2.0/schemas/org.x.sticky.gschema.xml) · [Xfce Notes 源码](https://gitlab.xfce.org/panel-plugins/xfce4-notes-plugin/-/blob/master/lib/window.vala)
+- 右键菜单提供完成切换、添加或编辑 Markdown 备注，以及给主任务添加一级子任务。子任务作为下方的独立卡片，完成状态单独记录。
+- 备注使用原有 SQLite 字段。数据库版本 2 为子任务增加可空的父任务外键，已有任务在迁移后作为主任务保留。
