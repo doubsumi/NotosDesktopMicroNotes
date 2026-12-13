@@ -8,6 +8,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             tasks::list_tasks,
             tasks::create_tasks,
+            tasks::create_subtask,
+            tasks::update_task_note,
             tasks::set_task_completed
         ])
         .setup(|app| {
