@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
 import {
@@ -7,16 +7,30 @@ import {
 } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import {
   createTask,
   type TaskCategory,
   type TaskImage,
 } from "../tasks/taskApi";
 import { TaskWindowFrame } from "../../app/TaskWindowFrame";
+import { TaskMenu, type MenuPosition } from "../tasks/TaskMenu";
+import {
+  attachmentPreviews,
+  referencedAttachmentIds,
+} from "./attachmentPreview";
 
 const imageTypes = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 const mib = 1024 * 1024;
+const categoryOptions = [
+  { value: "daily", label: "日常任务" },
+  { value: "other", label: "其他任务" },
+] as const;
+
+function clearImages(files: Map<number, { file: File; url: string }>) {
+  for (const { url } of files.values()) URL.revokeObjectURL(url);
+  files.clear();
+}
 
 function readImage(id: number, file: File): Promise<TaskImage> {
   return new Promise((resolve, reject) => {
@@ -39,7 +53,8 @@ export function Composer() {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView | null>(null);
   const titleInput = useRef<HTMLInputElement>(null);
-  const files = useRef(new Map<number, File>());
+  const categoryTrigger = useRef<HTMLButtonElement>(null);
+  const files = useRef(new Map<number, { file: File; url: string }>());
   const nextImageId = useRef(1);
   const submitAction = useRef<() => void>(() => {});
   const saving = useRef(false);
@@ -47,6 +62,19 @@ export function Composer() {
   const [imageError, setImageError] = useState("");
   const [busy, setBusy] = useState(false);
   const [category, setCategory] = useState<TaskCategory>("daily");
+  const [categoryMenu, setCategoryMenu] = useState<MenuPosition | null>(null);
+
+  const closeCategoryMenu = useCallback(() => {
+    setCategoryMenu(null);
+    if (document.activeElement?.closest('[role="menu"]')) {
+      categoryTrigger.current?.focus({ preventScroll: true });
+    }
+  }, []);
+
+  function openCategoryMenu() {
+    const bounds = categoryTrigger.current?.getBoundingClientRect();
+    if (bounds) setCategoryMenu({ x: bounds.right, y: bounds.bottom + 5 });
+  }
 
   async function submit() {
     const view = editor.current;
@@ -63,15 +91,16 @@ export function Composer() {
     setBusy(true);
     setImageError("");
     try {
+      const references = referencedAttachmentIds(view.state.doc);
       const images = await Promise.all(
         [...files.current]
-          .filter(([id]) => source.includes(`attachment:${id})`))
-          .map(([id, file]) => readImage(id, file)),
+          .filter(([id]) => references.has(id))
+          .map(([id, { file }]) => readImage(id, file)),
       );
       await createTask(title, { contentMarkdown: source, images }, category);
       if (editor.current !== view) return;
       view.setState(makeEditorState());
-      files.current.clear();
+      clearImages(files.current);
       setTitle("");
       titleInput.current?.focus();
     } catch (error) {
@@ -90,10 +119,10 @@ export function Composer() {
 
   function insertImages(view: EditorView, incoming: File[]) {
     if (saving.current || incoming.length === 0) return;
-    const source = view.state.doc.toString();
+    const referencesInDraft = referencedAttachmentIds(view.state.doc);
     const referenced = [...files.current]
-      .filter(([id]) => source.includes(`attachment:${id})`))
-      .map(([, file]) => file);
+      .filter(([id]) => referencesInDraft.has(id))
+      .map(([, { file }]) => file);
     const all = [...referenced, ...incoming];
     if (
       incoming.some(
@@ -110,11 +139,12 @@ export function Composer() {
     setImageError("");
     const references = incoming.map((file) => {
       const id = nextImageId.current++;
-      files.current.set(id, file);
+      files.current.set(id, { file, url: URL.createObjectURL(file) });
       return `![图片](attachment:${id})`;
     });
     view.dispatch(
       view.state.replaceSelection(`\n\n${references.join("\n\n")}\n\n`),
+      { scrollIntoView: true },
     );
     view.focus();
   }
@@ -127,6 +157,7 @@ export function Composer() {
     return EditorState.create({
       extensions: [
         markdown(),
+        attachmentPreviews((id) => files.current.get(id)?.url),
         history(),
         syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
         EditorView.lineWrapping,
@@ -185,6 +216,7 @@ export function Composer() {
     return () => {
       editor.current = null;
       view.destroy();
+      clearImages(files.current);
     };
   }, []);
 
@@ -192,19 +224,39 @@ export function Composer() {
     <TaskWindowFrame title="快速记录">
       <section className="composer task-window-editor">
         <div className="composer-category">
-          <select
+          <button
+            type="button"
             className="task-category"
-            aria-label="录入任务分类"
-            value={category}
-            onChange={(event) =>
-              setCategory(
-                event.currentTarget.value === "daily" ? "daily" : "other",
-              )
+            ref={categoryTrigger}
+            aria-label={`录入任务分类，${category === "daily" ? "日常任务" : "其他任务"}`}
+            aria-haspopup="menu"
+            aria-expanded={categoryMenu !== null}
+            disabled={busy}
+            onClick={() =>
+              categoryMenu ? closeCategoryMenu() : openCategoryMenu()
             }
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+              event.preventDefault();
+              openCategoryMenu();
+            }}
           >
-            <option value="daily">日常任务</option>
-            <option value="other">其他任务</option>
-          </select>
+            {category === "daily" ? "日常任务" : "其他任务"}
+            <ChevronDown size={13} aria-hidden="true" />
+          </button>
+          {categoryMenu && (
+            <TaskMenu
+              position={categoryMenu}
+              label="录入任务分类"
+              anchor={categoryTrigger.current ?? undefined}
+              onClose={closeCategoryMenu}
+              actions={categoryOptions.map(({ value, label }) => ({
+                label,
+                selected: category === value,
+                run: () => setCategory(value),
+              }))}
+            />
+          )}
         </div>
         <form
           onSubmit={(event) => {

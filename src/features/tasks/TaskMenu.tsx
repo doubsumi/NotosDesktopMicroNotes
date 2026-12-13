@@ -8,16 +8,21 @@ export interface MenuPosition {
 interface MenuAction {
   label: string;
   run: () => void;
+  selected?: boolean;
 }
 
 export function TaskMenu({
   position,
   actions,
   onClose,
+  label = "任务操作",
+  anchor,
 }: {
   position: MenuPosition;
   actions: MenuAction[];
   onClose: () => void;
+  label?: string;
+  anchor?: HTMLButtonElement;
 }) {
   const menu = useRef<HTMLDivElement>(null);
 
@@ -27,19 +32,29 @@ export function TaskMenu({
     element.style.left =
       Math.max(
         8,
-        Math.min(position.x, window.innerWidth - element.offsetWidth - 8),
+        Math.min(
+          anchor ? position.x - element.offsetWidth : position.x,
+          window.innerWidth - element.offsetWidth - 8,
+        ),
       ) + "px";
     element.style.top =
       Math.max(
         8,
         Math.min(position.y, window.innerHeight - element.offsetHeight - 8),
       ) + "px";
-    element.querySelector("button")?.focus({ preventScroll: true });
-  }, [position]);
+    const selected = element.querySelector<HTMLButtonElement>(
+      '[aria-checked="true"]',
+    );
+    (selected ?? element.querySelector("button"))?.focus({
+      preventScroll: true,
+    });
+  }, [anchor, position]);
 
   useEffect(() => {
     function outside(event: PointerEvent) {
-      if (!menu.current?.contains(event.target as Node)) onClose();
+      const target = event.target as Node;
+      if (!menu.current?.contains(target) && !anchor?.contains(target))
+        onClose();
     }
 
     window.addEventListener("pointerdown", outside);
@@ -52,14 +67,14 @@ export function TaskMenu({
       window.removeEventListener("resize", onClose);
       window.removeEventListener("scroll", onClose, true);
     };
-  }, [onClose]);
+  }, [anchor, onClose]);
 
   return (
     <div
       className="task-menu"
       ref={menu}
       role="menu"
-      aria-label="任务操作"
+      aria-label={label}
       onContextMenu={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -85,11 +100,12 @@ export function TaskMenu({
         buttons[next]?.focus({ preventScroll: true });
       }}
     >
-      {actions.map(({ label, run }) => (
+      {actions.map(({ label, run, selected }) => (
         <button
           key={label}
           type="button"
-          role="menuitem"
+          role={selected === undefined ? "menuitem" : "menuitemradio"}
+          aria-checked={selected}
           tabIndex={-1}
           onClick={() => {
             onClose();
@@ -97,6 +113,11 @@ export function TaskMenu({
           }}
         >
           {label}
+          {selected !== undefined && (
+            <span aria-hidden="true" className="menu-selection">
+              {selected ? "✓" : ""}
+            </span>
+          )}
         </button>
       ))}
     </div>
