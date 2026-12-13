@@ -6,35 +6,373 @@
 
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
-  font-size: 14px;
   background: var(--background);
+  color: var(--text);
+  font:
+    14px/1.5 Inter,
+    system-ui,
+    sans-serif;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.app-shell {
+  display: flex;
+  height: 100vh;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--background);
+}
+
+.window-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  padding: 8px 18px 8px 24px;
+  background: var(--background);
+  user-select: none;
+}
+
+.brand,
+.window-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand img,
+.brand h1 {
+  pointer-events: none;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.active-count {
+  margin-inline-end: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.window-actions button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--background);
+  color: var(--muted);
+}
+
+.window-actions button:hover,
+.window-actions button[aria-pressed="true"]:hover {
+  background: var(--hover);
+}
+
+.window-actions button[aria-pressed="true"] {
   color: var(--text);
 }
 
 .workspace {
-  min-height: 100vh;
   display: grid;
-  grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(20px, 4vw, 32px);
+  min-height: 0;
+  padding: 15px 24px 22px;
 }
 
 .pane {
+  display: flex;
   min-width: 0;
-  padding: 24px;
+  min-height: 0;
+  flex-direction: column;
 }
 
-.pane:first-child {
-  background: var(--paper);
-  border-inline-end: 1px solid var(--line);
-}
-
-h1,
-h2 {
-  margin: 0 0 16px;
-  font-size: 16px;
+.pane h2 {
+  flex: none;
+  margin: 0 0 13px;
+  font-size: 20px;
   font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
 }
 
-p {
+.composer-hint {
+  margin: 0 0 11px;
   color: var(--muted);
+  font-size: 12px;
+}
+
+.composer form {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.editor {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  border-radius: 11px;
+  background: var(--background);
+  box-shadow: var(--surface-shadow);
+}
+
+.editor:focus-within {
+  box-shadow:
+    var(--surface-shadow),
+    0 0 0 1px #00000040;
+}
+
+.editor .cm-editor {
+  flex: 1;
+  min-height: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  outline: 0;
+}
+
+.editor .cm-scroller {
+  overflow: auto;
+  font-family: inherit;
+}
+
+.editor .cm-content {
+  padding: 12px;
+  caret-color: currentColor;
+}
+
+.editor .cm-line {
+  padding: 0;
+}
+
+.editor .cm-placeholder {
+  color: var(--subtle);
+}
+
+.submit {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: #171717;
+  color: #fff;
+  font-weight: 600;
+}
+
+.submit:hover:not(:disabled) {
+  background: #353535;
+}
+
+.submit:disabled {
+  opacity: 0.53;
+}
+
+.submit-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.submit kbd {
+  font:
+    11px/1.5 system-ui,
+    sans-serif;
+}
+
+.task-list {
+  min-height: 0;
+  margin: 0 -5px 0 -5px;
+  padding: 3px 5px 8px;
+  overflow: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 13px;
+  border-radius: 10px;
+  background: var(--background);
+  box-shadow: var(--surface-shadow);
+}
+
+.task + .task {
+  margin-top: 10px;
+}
+
+.task[data-completed="true"] .task-content {
+  color: var(--muted);
+}
+
+.task-check {
+  width: 17px;
+  height: 17px;
+  margin: 2px 0 0;
+  accent-color: #171717;
+  cursor: pointer;
+}
+
+.task-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.task-content > :first-child {
+  margin-top: 0;
+}
+
+.task-content > :last-child {
+  margin-bottom: 0;
+}
+
+.task-content :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0.6em 0 0.35em;
+  font-size: 1em;
+  letter-spacing: normal;
+}
+
+.task-content :is(ul, ol, blockquote) {
+  padding-inline-start: 1.3em;
+}
+
+.task-content blockquote {
+  margin-inline: 0;
+  color: var(--muted);
+}
+
+.task-content pre,
+.task-content table {
+  display: block;
+  max-width: 100%;
+  overflow: auto;
+}
+
+.task-content td,
+.task-content th {
+  padding: 0.15em 0.5em;
+  text-align: start;
+}
+
+.empty,
+.feedback {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.empty {
+  margin: 3px 0 0;
+}
+
+.empty p {
+  margin: 0 0 7px;
+}
+
+.retry {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.feedback {
+  flex: none;
+  margin: 0 24px 14px;
+  color: #8b2828;
+}
+
+.resize-zone {
+  position: fixed;
+  z-index: 1;
+}
+
+.resize-zone:is([data-edge="North"], [data-edge="South"]) {
+  inset-inline: 9px;
+  height: 5px;
+  cursor: ns-resize;
+}
+
+.resize-zone:is([data-edge="East"], [data-edge="West"]) {
+  inset-block: 9px;
+  width: 5px;
+  cursor: ew-resize;
+}
+
+.resize-zone:is(
+  [data-edge="NorthEast"],
+  [data-edge="NorthWest"],
+  [data-edge="SouthEast"],
+  [data-edge="SouthWest"]
+) {
+  width: 9px;
+  height: 9px;
+}
+
+.resize-zone:is(
+  [data-edge="North"],
+  [data-edge="NorthEast"],
+  [data-edge="NorthWest"]
+) {
+  top: 0;
+}
+.resize-zone:is(
+  [data-edge="South"],
+  [data-edge="SouthEast"],
+  [data-edge="SouthWest"]
+) {
+  bottom: 0;
+}
+.resize-zone:is(
+  [data-edge="East"],
+  [data-edge="NorthEast"],
+  [data-edge="SouthEast"]
+) {
+  right: 0;
+}
+.resize-zone:is(
+  [data-edge="West"],
+  [data-edge="NorthWest"],
+  [data-edge="SouthWest"]
+) {
+  left: 0;
+}
+.resize-zone:is([data-edge="NorthWest"], [data-edge="SouthEast"]) {
+  cursor: nwse-resize;
+}
+.resize-zone:is([data-edge="NorthEast"], [data-edge="SouthWest"]) {
+  cursor: nesw-resize;
 }

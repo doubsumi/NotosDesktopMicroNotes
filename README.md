@@ -47,6 +47,8 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 
 ## 开发进度
 
-初版使用系统原生标题栏，配置了默认置顶、可拖动和可调整大小的两栏窗口。[实现记录](docs/implementation-notes.md)说明当前范围和验证环境。[设计与实现交接文档](docs/DesktopMicroNotes_设计与实现交接文档_v1.0.md)保留产品需求及 MVP 里程碑。
+当前版本使用纯白双栏和自定义标题栏，支持默认置顶、拖动、调整尺寸，以及 Markdown 快速录入。点击「添加任务」或按 `Ctrl+Enter` 后，列表项和独立文本行会生成任务。通过右侧复选框完成或重新打开任务，任务内容与状态保存在本机 SQLite 数据库中。
+
+[实现记录](docs/implementation-notes.md)说明当前范围和验证环境。[设计与实现交接文档](docs/DesktopMicroNotes_设计与实现交接文档_v1.0.md)保留产品需求及 MVP 里程碑。
 
 项目采用 [MIT 许可证](LICENSE)。

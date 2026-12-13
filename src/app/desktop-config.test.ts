@@ -11,13 +11,26 @@ describe("desktop configuration", () => {
   it("configures a single resizable note with matching capability scope", () => {
     expect(appConfig.app.windows).toHaveLength(1);
     const [window] = appConfig.app.windows;
-    expect(window).toMatchObject({ resizable: true, alwaysOnTop: true });
+    expect(window).toMatchObject({
+      resizable: true,
+      alwaysOnTop: true,
+      decorations: false,
+      backgroundColor: "#ffffff",
+    });
     expect(window.width).toBeGreaterThan(window.minWidth);
     expect(window.height).toBeGreaterThan(window.minHeight);
     expect(appConfig.app.security.capabilities).toEqual([
       capability.identifier,
     ]);
     expect(capability.windows).toEqual([window.label]);
-    expect(capability.permissions).toEqual([]);
+    expect(capability.permissions).toEqual([
+      "core:window:allow-close",
+      "core:window:allow-internal-toggle-maximize",
+      "core:window:allow-minimize",
+      "core:window:allow-set-always-on-top",
+      "core:window:allow-start-dragging",
+      "core:window:allow-start-resize-dragging",
+      "core:window:allow-toggle-maximize",
+    ]);
   });
 });
