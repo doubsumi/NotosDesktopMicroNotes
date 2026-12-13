@@ -6,11 +6,12 @@ use tauri::Manager;
 pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
-            tasks::list_tasks,
+            tasks::schedule::list_tasks,
             tasks::create_tasks,
             tasks::create_subtask,
             tasks::update_task_note,
-            tasks::set_task_completed
+            tasks::schedule::act_on_task,
+            tasks::schedule::move_task
         ])
         .setup(|app| {
             app.manage(tasks::TaskStore(app.path().app_data_dir()?));

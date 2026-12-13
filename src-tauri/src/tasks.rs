@@ -1,13 +1,41 @@
 use std::{fs, path::PathBuf, time::Duration};
 
-use rusqlite::{Connection, Row, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use tauri::{State, async_runtime::spawn_blocking};
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use uuid::Uuid;
 
+pub(crate) mod schedule;
+
 const MAX_TASKS_PER_SUBMISSION: usize = 100;
 const MAX_TASK_BYTES: usize = 64 * 1024;
+const TASK_COLUMNS: &str =
+    "id, content_md, is_completed, note_md, parent_id, category, deleted_at IS NOT NULL";
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Category {
+    Daily,
+    Other,
+}
+
+impl Category {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Daily => "daily",
+            Self::Other => "other",
+        }
+    }
+}
+
+fn read_category(value: &str) -> rusqlite::Result<Category> {
+    match value {
+        "daily" => Ok(Category::Daily),
+        "other" => Ok(Category::Other),
+        _ => Err(rusqlite::Error::InvalidQuery),
+    }
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -24,6 +52,8 @@ pub(crate) struct Task {
     completed: bool,
     note_markdown: String,
     parent_id: Option<String>,
+    category: Category,
+    cancelled: bool,
 }
 
 #[derive(Clone)]
@@ -56,7 +86,7 @@ fn database<T>(result: rusqlite::Result<T>) -> Result<T, &'static str> {
 }
 
 fn migrate(connection: &mut Connection) -> Result<(), &'static str> {
-    const CURRENT_VERSION: i32 = 2;
+    const CURRENT_VERSION: i32 = 3;
     fn version(connection: &Connection) -> Result<i32, &'static str> {
         database(connection.pragma_query_value(None, "user_version", |row| row.get(0)))
     }
@@ -74,8 +104,11 @@ fn migrate(connection: &mut Connection) -> Result<(), &'static str> {
     if version == 0 {
         database(transaction.execute_batch(include_str!("../migrations/001_tasks.sql")))?;
     }
-    if version < CURRENT_VERSION {
+    if version < 2 {
         database(transaction.execute_batch(include_str!("../migrations/002_subtasks.sql")))?;
+    }
+    if version < CURRENT_VERSION {
+        database(transaction.execute_batch(include_str!("../migrations/003_task_schedule.sql")))?;
         database(transaction.pragma_update(None, "user_version", CURRENT_VERSION))?;
     }
     database(transaction.commit())
@@ -88,6 +121,8 @@ fn read_task(row: &Row<'_>) -> rusqlite::Result<Task> {
         completed: row.get(2)?,
         note_markdown: row.get(3)?,
         parent_id: row.get(4)?,
+        category: read_category(&row.get::<_, String>(5)?)?,
+        cancelled: row.get(6)?,
     })
 }
 
@@ -97,20 +132,11 @@ fn timestamp() -> Result<String, &'static str> {
         .map_err(|_| "database_error")
 }
 
-fn list(connection: &Connection) -> Result<Vec<Task>, &'static str> {
-    let mut statement = database(connection.prepare(
-        "SELECT id, content_md, is_completed, note_md, parent_id FROM tasks
-         WHERE deleted_at IS NULL
-         ORDER BY parent_id IS NOT NULL, CASE WHEN parent_id IS NULL THEN -rowid ELSE rowid END",
-    ))?;
-    let rows = database(statement.query_map([], read_task))?;
-    database(rows.collect())
-}
-
 fn create(
     connection: &mut Connection,
     mut inputs: Vec<TaskInput>,
     parent_id: Option<String>,
+    category: Category,
 ) -> Result<Vec<Task>, &'static str> {
     if inputs.is_empty()
         || inputs.len() > MAX_TASKS_PER_SUBMISSION
@@ -124,18 +150,28 @@ fn create(
     let now = timestamp()?;
     let transaction =
         database(connection.transaction_with_behavior(TransactionBehavior::Immediate))?;
-    if let Some(id) = &parent_id {
-        let exists = database(transaction.query_row(
-            "SELECT EXISTS(
-                SELECT 1 FROM tasks WHERE id = ?1 AND parent_id IS NULL AND deleted_at IS NULL
-             )",
+    let category = match &parent_id {
+        Some(id) => database(transaction.query_row(
+            "SELECT category FROM tasks WHERE id = ?1 AND parent_id IS NULL AND deleted_at IS NULL",
             [id],
-            |row| row.get::<_, bool>(0),
-        ))?;
-        if !exists {
-            return Err("parent_task_not_found");
-        }
-    }
+            |row| read_category(&row.get::<_, String>(0)?),
+        ).optional())?.ok_or("parent_task_not_found")?,
+        None => category,
+    };
+    let day = schedule::local_day(&transaction)?;
+    let (bound, step) = if parent_id.is_none() {
+        ("MAX", 1)
+    } else {
+        ("MIN", -1)
+    };
+    let mut order: i64 = database(transaction.query_row(
+        &format!(
+            "SELECT COALESCE({bound}(sort_order), 0) FROM tasks
+                  WHERE category = ?1 AND parent_id IS ?2 AND deleted_at IS NULL"
+        ),
+        params![category.as_str(), parent_id],
+        |row| row.get(0),
+    ))?;
     let mut tasks = Vec::with_capacity(inputs.len());
     if parent_id.is_none() {
         inputs.reverse();
@@ -143,24 +179,32 @@ fn create(
     {
         let mut insert = database(transaction.prepare(
             "INSERT INTO tasks
-             (id, content_md, is_completed, created_at, updated_at, completed_at, parent_id)
-             VALUES (?1, ?2, ?3, ?4, ?4, CASE WHEN ?3 THEN ?4 END, ?5)",
+             (id, content_md, is_completed, created_at, updated_at, completed_at, parent_id, category, sort_order)
+             VALUES (?1, ?2, ?3, ?4, ?4, CASE WHEN ?3 THEN ?4 END, ?5, ?6, ?7)",
         ))?;
         for input in inputs {
             let task = Task {
                 id: Uuid::new_v4().to_string(),
                 content_markdown: input.content_markdown,
-                completed: input.completed,
+                completed: input.completed && category == Category::Other,
                 note_markdown: String::new(),
                 parent_id: parent_id.clone(),
+                category,
+                cancelled: false,
             };
+            order += step;
             database(insert.execute(params![
                 task.id,
                 task.content_markdown,
                 task.completed,
                 now,
-                task.parent_id
+                task.parent_id,
+                category.as_str(),
+                order
             ]))?;
+            if input.completed && category == Category::Daily {
+                schedule::set_daily_status(&transaction, &task.id, &day, "completed")?;
+            }
             tasks.push(task);
         }
     }
@@ -171,21 +215,19 @@ fn create(
     Ok(tasks)
 }
 
-fn set_completed(connection: &Connection, id: &str, completed: bool) -> Result<Task, &'static str> {
-    match connection.query_row(
+fn set_completed(connection: &Connection, id: &str, completed: bool) -> Result<(), &'static str> {
+    let changed = database(connection.execute(
         "UPDATE tasks SET
            updated_at = CASE WHEN is_completed = ?2 THEN updated_at ELSE ?3 END,
            completed_at = CASE WHEN ?2 THEN COALESCE(completed_at, ?3) END,
            is_completed = ?2
-         WHERE id = ?1 AND deleted_at IS NULL
-         RETURNING id, content_md, is_completed, note_md, parent_id",
+         WHERE id = ?1 AND category = 'other' AND deleted_at IS NULL",
         params![id, completed, timestamp()?],
-        read_task,
-    ) {
-        Ok(task) => Ok(task),
-        Err(rusqlite::Error::QueryReturnedNoRows) => Err("task_not_found"),
-        Err(_) => Err("database_error"),
+    ))?;
+    if changed == 0 {
+        return Err("task_not_found");
     }
+    Ok(())
 }
 
 fn update_note(
@@ -210,17 +252,13 @@ fn update_note(
 }
 
 #[tauri::command]
-pub(crate) async fn list_tasks(store: State<'_, TaskStore>) -> Result<Vec<Task>, &'static str> {
-    store.run(|connection| list(connection)).await
-}
-
-#[tauri::command]
 pub(crate) async fn create_tasks(
     store: State<'_, TaskStore>,
     tasks: Vec<TaskInput>,
-) -> Result<Vec<Task>, &'static str> {
+    category: Category,
+) -> Result<(), &'static str> {
     store
-        .run(|connection| create(connection, tasks, None))
+        .run(move |connection| create(connection, tasks, None, category).map(|_| ()))
         .await
 }
 
@@ -229,16 +267,14 @@ pub(crate) async fn create_subtask(
     store: State<'_, TaskStore>,
     parent_id: String,
     content_markdown: String,
-) -> Result<Task, &'static str> {
+) -> Result<(), &'static str> {
     store
         .run(move |connection| {
             let input = TaskInput {
                 content_markdown,
                 completed: false,
             };
-            create(connection, vec![input], Some(parent_id))?
-                .pop()
-                .ok_or("database_error")
+            create(connection, vec![input], Some(parent_id), Category::Other).map(|_| ())
         })
         .await
 }
@@ -254,19 +290,9 @@ pub(crate) async fn update_task_note(
         .await
 }
 
-#[tauri::command]
-pub(crate) async fn set_task_completed(
-    store: State<'_, TaskStore>,
-    id: String,
-    completed: bool,
-) -> Result<Task, &'static str> {
-    store
-        .run(move |connection| set_completed(connection, &id, completed))
-        .await
-}
-
 #[cfg(test)]
 mod tests {
+    use super::schedule::list;
     use super::*;
 
     fn input(content: &str) -> TaskInput {
@@ -281,22 +307,26 @@ mod tests {
         let path = std::env::temp_dir().join(format!("notos-tasks-{}", Uuid::new_v4()));
         let store = TaskStore(path.clone());
         let mut connection = store.open().unwrap();
-        let mut tasks =
-            create(&mut connection, vec![input("first"), input("second")], None).unwrap();
+        let mut tasks = create(
+            &mut connection,
+            vec![input("first"), input("second")],
+            None,
+            Category::Other,
+        )
+        .unwrap();
 
-        let completed = set_completed(&connection, &tasks[0].id, true).unwrap();
-        assert!(completed.completed);
-        tasks[0] = completed;
+        set_completed(&connection, &tasks[0].id, true).unwrap();
+        tasks[0].completed = true;
         drop(connection);
 
         let reopened = store.open().unwrap();
         assert_eq!(list(&reopened).unwrap(), tasks);
-        let reopened_task = set_completed(&reopened, &tasks[0].id, false).unwrap();
-        assert!(!reopened_task.completed);
+        set_completed(&reopened, &tasks[0].id, false).unwrap();
+        assert!(!list(&reopened).unwrap()[0].completed);
         let completed_at: Option<String> = reopened
             .query_row(
                 "SELECT completed_at FROM tasks WHERE id = ?",
-                [&reopened_task.id],
+                [&tasks[0].id],
                 |row| row.get(0),
             )
             .unwrap();
@@ -310,7 +340,12 @@ mod tests {
         let mut connection = Connection::open_in_memory().unwrap();
         migrate(&mut connection).unwrap();
         assert_eq!(
-            create(&mut connection, vec![input("valid"), input(" ")], None),
+            create(
+                &mut connection,
+                vec![input("valid"), input(" ")],
+                None,
+                Category::Other
+            ),
             Err("invalid_tasks"),
         );
         assert!(list(&connection).unwrap().is_empty());
@@ -334,12 +369,14 @@ mod tests {
         assert!(original.completed);
         assert_eq!(original.note_markdown, "Old note");
         assert_eq!(original.parent_id, None);
+        assert_eq!(original.category, Category::Other);
 
         let parent_id = Some(original.id.clone());
         let children = create(
             &mut connection,
             vec![input("First"), input("Second")],
             parent_id,
+            Category::Other,
         )
         .unwrap();
         assert_eq!(children[0].parent_id.as_deref(), Some(original.id.as_str()));
@@ -354,7 +391,8 @@ mod tests {
             create(
                 &mut connection,
                 vec![input("Nested")],
-                Some(children[0].id.clone())
+                Some(children[0].id.clone()),
+                Category::Other
             ),
             Err("parent_task_not_found"),
         );
