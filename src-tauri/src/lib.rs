@@ -1,10 +1,17 @@
 mod platform;
+mod tasks;
 
 use tauri::Manager;
 
 pub fn run() {
     tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            tasks::list_tasks,
+            tasks::create_tasks,
+            tasks::set_task_completed
+        ])
         .setup(|app| {
+            app.manage(tasks::TaskStore(app.path().app_data_dir()?));
             let window = app
                 .get_webview_window("main")
                 .expect("main window must be configured");
