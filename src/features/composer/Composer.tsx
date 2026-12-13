@@ -59,7 +59,7 @@ export function Composer() {
   const [title, setTitle] = useState("");
   const [imageError, setImageError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [category, setCategory] = useState<TaskCategory>("daily");
+  const [category, setCategory] = useState<TaskCategory>("other");
   const [categoryMenu, setCategoryMenu] = useState<MenuPosition | null>(null);
 
   const closeCategoryMenu = useCallback(() => {
@@ -160,7 +160,7 @@ export function Composer() {
         syntaxHighlighting(classHighlighter),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({
-          "aria-label": "快速记录 Markdown",
+          "aria-label": "任务正文 Markdown",
         }),
         placeholder("正文（可选，支持 Markdown）"),
         keymap.of([
@@ -219,7 +219,7 @@ export function Composer() {
   }, []);
 
   return (
-    <TaskWindowFrame title="快速记录">
+    <TaskWindowFrame title="录入任务">
       <section className="composer task-window-editor">
         <div className="composer-category">
           <button

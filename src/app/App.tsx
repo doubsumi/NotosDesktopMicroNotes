@@ -162,8 +162,8 @@ export function App({
           <button
             type="button"
             className="quick-entry-trigger"
-            title="快速记录"
-            aria-label="快速记录"
+            title="录入任务"
+            aria-label="录入任务"
             onClick={() => showTaskWindow()}
           >
             <Plus size={17} aria-hidden="true" />

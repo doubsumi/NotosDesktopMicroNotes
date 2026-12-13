@@ -19,7 +19,7 @@ pub(crate) async fn open_task_window(
         (
             "task-editor".to_owned(),
             "index.html?compose".to_owned(),
-            "快速记录",
+            "录入任务",
         )
     };
 

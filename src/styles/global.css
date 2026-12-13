@@ -37,11 +37,11 @@ button:disabled {
 }
 
 .window-bar {
-  display: flex;
+  display: grid;
   flex: none;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 8px;
   min-height: 48px;
   padding: 6px 12px 6px 16px;
   background: var(--background);
@@ -55,15 +55,27 @@ button:disabled {
   gap: 8px;
 }
 
+.brand {
+  min-width: 0;
+}
+
+.brand img {
+  flex: none;
+}
+
 .brand img,
 .brand h1 {
   pointer-events: none;
 }
 
 .brand h1 {
+  min-width: 0;
   margin: 0;
+  overflow: hidden;
   font-size: 13px;
   font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .active-count {
@@ -75,6 +87,7 @@ button:disabled {
 
 .window-actions button {
   display: grid;
+  flex: 0 0 28px;
   width: 28px;
   height: 28px;
   place-items: center;
@@ -268,7 +281,9 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 4px 8px;
+  padding: 5px 9px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .task-category:hover:not(:disabled),
@@ -621,6 +636,10 @@ button:disabled {
 
 .composer-category {
   align-self: flex-end;
+}
+
+.composer-category .task-menu button {
+  font-size: 14px;
 }
 
 .task-window-editor .cm-scroller {
