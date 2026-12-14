@@ -1,6 +1,7 @@
 import { useText } from "./i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { X } from "lucide-react";
+import { openWebLink } from "../features/tasks/taskApi";
 import { TooltipButton } from "./TooltipButton";
 import { useEffect, useRef, useState } from "react";
 import type { BackgroundSettings, Language } from "./useTheme";
@@ -10,13 +11,17 @@ export function SettingsPanel({
   language,
   onLanguageChange,
   background,
-  onBackgroundChange,
+  onChooseBackground,
+  onBackgroundOpacityChange,
+  onRemoveBackground,
 }: {
   onClose: () => void;
   language: Language;
   onLanguageChange: (language: Language) => Promise<void>;
   background: BackgroundSettings;
-  onBackgroundChange: (background: BackgroundSettings) => Promise<void>;
+  onChooseBackground: (file: File) => Promise<void>;
+  onBackgroundOpacityChange: (opacity: number) => Promise<void>;
+  onRemoveBackground: () => Promise<void>;
 }) {
   const t = useText();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -66,39 +71,24 @@ export function SettingsPanel({
 
   async function chooseBackground(file: File | undefined) {
     if (!file) return;
-    if (
-      !["image/png", "image/jpeg", "image/gif", "image/webp"].includes(
-        file.type,
-      ) ||
-      file.size > 15 * 1024 * 1024
-    ) {
+    if (file.size > 15 * 1024 * 1024) {
       setError(t("支持 PNG、JPEG、GIF 和 WebP，最大 15 MB。"));
       return;
     }
-    setBackgroundBusy(true);
-    setError("");
-    try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(reader.error);
-        reader.onload = () => resolve(String(reader.result));
-        reader.readAsDataURL(file);
-      });
-      await onBackgroundChange({ ...background, dataUrl });
-    } catch {
-      setError(t("无法保存背景图。"));
-    } finally {
-      setBackgroundBusy(false);
-    }
+    await saveAppearance(() => onChooseBackground(file));
   }
 
-  async function saveAppearance(next: BackgroundSettings) {
+  async function saveAppearance(save: () => Promise<void>) {
     setBackgroundBusy(true);
     setError("");
     try {
-      await onBackgroundChange(next);
-    } catch {
-      setError(t("无法保存背景图。"));
+      await save();
+    } catch (error) {
+      setError(
+        error === "invalid_background"
+          ? t("支持 PNG、JPEG、GIF 和 WebP，最大 15 MB。")
+          : t("无法保存背景图。"),
+      );
     } finally {
       setBackgroundBusy(false);
     }
@@ -165,7 +155,7 @@ export function SettingsPanel({
             }}
           />
         </label>
-        {background.dataUrl && (
+        {background.imageUrl && (
           <>
             <label className="settings-range-label">
               {t("透明度")} {Math.round(opacity * 100)}%
@@ -181,22 +171,18 @@ export function SettingsPanel({
                 }
               />
             </label>
-            <div
+            <img
               className="background-preview"
-              style={{
-                backgroundImage: `url("${background.dataUrl}")`,
-                opacity,
-              }}
-              aria-hidden="true"
+              src={background.imageUrl}
+              style={{ opacity }}
+              alt=""
             />
             <div className="background-actions">
               <button
                 className="settings-select"
                 type="button"
                 disabled={backgroundBusy}
-                onClick={() =>
-                  void saveAppearance({ dataUrl: null, opacity: 1 })
-                }
+                onClick={() => void saveAppearance(onRemoveBackground)}
               >
                 {t("移除背景图")}
               </button>
@@ -204,7 +190,9 @@ export function SettingsPanel({
                 className="settings-select"
                 type="button"
                 disabled={backgroundBusy || opacity === background.opacity}
-                onClick={() => void saveAppearance({ ...background, opacity })}
+                onClick={() =>
+                  void saveAppearance(() => onBackgroundOpacityChange(opacity))
+                }
               >
                 {t("应用")}
               </button>
@@ -217,6 +205,21 @@ export function SettingsPanel({
           {error}
         </p>
       )}
+      <footer className="settings-about" aria-labelledby="about-heading">
+        <h3 id="about-heading">{t("关于")}</h3>
+        <span>南黎之风</span>
+        <button
+          type="button"
+          className="markdown-link"
+          onClick={() =>
+            void openWebLink("https://notos.space").catch(() =>
+              setError(t("无法打开链接。")),
+            )
+          }
+        >
+          https://notos.space
+        </button>
+      </footer>
     </dialog>
   );
 }

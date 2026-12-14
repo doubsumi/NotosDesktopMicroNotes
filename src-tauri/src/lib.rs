@@ -25,7 +25,10 @@ pub fn run() {
             settings::get_language,
             settings::set_language,
             settings::get_background,
-            settings::set_background
+            settings::get_background_image,
+            settings::set_background_image,
+            settings::set_background_opacity,
+            settings::remove_background
         ])
         .setup(|app| {
             app.manage(tasks::TaskStore(app.path().app_data_dir()?));

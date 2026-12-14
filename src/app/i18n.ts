@@ -94,6 +94,7 @@ const messages = {
   "支持 PNG、JPEG、GIF 和 WebP，最大 15 MB。":
     "Use PNG, JPEG, GIF or WebP, up to 15 MB.",
   调整录入面板宽度: "Resize the task entry panel",
+  关于: "About",
 } as const;
 
 export const LanguageContext = createContext<Language>("zh");

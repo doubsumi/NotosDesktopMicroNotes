@@ -6,7 +6,7 @@ export type { Language } from "./i18n";
 
 export type Theme = "day" | "night";
 export interface BackgroundSettings {
-  dataUrl: string | null;
+  imageUrl: string | null;
   opacity: number;
 }
 
@@ -14,7 +14,7 @@ export function useTheme() {
   const [theme, setTheme] = useState<Theme>("day");
   const [language, setLanguage] = useState<Language>("zh");
   const [background, setBackground] = useState<BackgroundSettings>({
-    dataUrl: null,
+    imageUrl: null,
     opacity: 1,
   });
   const [pending, setPending] = useState(true);
@@ -27,19 +27,14 @@ export function useTheme() {
     document.documentElement.lang = language === "en" ? "en" : "zh-CN";
     document.title =
       language === "en" ? "NotosDesktopMicroNotes" : "南风备忘录";
-    document.documentElement.toggleAttribute(
-      "data-has-background",
-      Boolean(background.dataUrl),
-    );
-    document.documentElement.style.setProperty(
-      "--background-image",
-      background.dataUrl ? `url("${background.dataUrl}")` : "none",
-    );
-    document.documentElement.style.setProperty(
-      "--background-opacity",
-      String(background.opacity),
-    );
-  }, [language, background]);
+  }, [language]);
+
+  useEffect(() => {
+    const url = background.imageUrl;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [background.imageUrl]);
 
   useEffect(() => {
     let disposed = false;
@@ -52,10 +47,6 @@ export function useTheme() {
     const languageSubscription = listen<Language>(
       "language-changed",
       ({ payload }) => setLanguage(payload),
-    );
-    const backgroundSubscription = listen<BackgroundSettings>(
-      "background-changed",
-      ({ payload }) => setBackground(payload),
     );
     void subscription
       .catch(() => {})
@@ -72,16 +63,26 @@ export function useTheme() {
     void invoke<Language>("get_language")
       .then(setLanguage)
       .catch(() => {});
-    void invoke<BackgroundSettings>("get_background")
-      .then(setBackground)
-      .catch(() => {});
+    void (async () => {
+      const settings = await invoke<{ mime: string | null; opacity: number }>(
+        "get_background",
+      );
+      if (!settings.mime || disposed) return;
+      const result = await invoke<ArrayBuffer | number[]>(
+        "get_background_image",
+      );
+      const bytes = Array.isArray(result) ? new Uint8Array(result) : result;
+      if (!disposed && bytes.byteLength) {
+        const imageUrl = URL.createObjectURL(
+          new Blob([bytes], { type: settings.mime }),
+        );
+        setBackground({ imageUrl, opacity: settings.opacity });
+      }
+    })().catch(() => {});
     return () => {
       disposed = true;
       void subscription.then((unlisten) => unlisten()).catch(() => {});
       void languageSubscription.then((unlisten) => unlisten()).catch(() => {});
-      void backgroundSubscription
-        .then((unlisten) => unlisten())
-        .catch(() => {});
     };
   }, []);
 
@@ -102,12 +103,21 @@ export function useTheme() {
     setLanguage(next);
   }
 
-  async function saveBackground(next: BackgroundSettings) {
-    const saved = await invoke<BackgroundSettings>("set_background", {
-      dataUrl: next.dataUrl,
-      opacity: next.opacity,
-    });
-    setBackground(saved);
+  async function chooseBackground(file: File) {
+    const bytes = await file.arrayBuffer();
+    const mime = await invoke<string>("set_background_image", bytes);
+    const imageUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+    setBackground((current) => ({ ...current, imageUrl }));
+  }
+
+  async function saveBackgroundOpacity(opacity: number) {
+    await invoke("set_background_opacity", { opacity });
+    setBackground((current) => ({ ...current, opacity }));
+  }
+
+  async function removeBackground() {
+    await invoke("remove_background");
+    setBackground({ imageUrl: null, opacity: 1 });
   }
 
   return {
@@ -117,6 +127,8 @@ export function useTheme() {
     pending,
     toggleTheme,
     changeLanguage,
-    saveBackground,
+    chooseBackground,
+    saveBackgroundOpacity,
+    removeBackground,
   };
 }
