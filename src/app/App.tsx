@@ -270,7 +270,7 @@ export function App({
           onAction={act}
           onOpen={showTaskWindow}
           onMove={(id, targetId, after) =>
-            void mutate(
+            mutate(
               id,
               () => moveTask(id, targetId, after, pane === "today"),
               t("任务排序失败，请重试。"),

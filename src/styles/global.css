@@ -250,6 +250,8 @@ button:disabled {
   box-shadow: var(--popover-shadow);
   max-height: calc(100vh - 30px);
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) var(--scroll-track);
 }
 
 .settings-about {
@@ -664,21 +666,52 @@ button:disabled {
   }
 }
 
-.sortable-task[data-drop]::after {
-  position: absolute;
-  inset-inline: 0;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--muted);
-  content: "";
-  pointer-events: none;
+[data-task-row] > .sortable-task .task {
+  cursor: grab;
 }
 
-.sortable-task[data-drop="before"]::after {
-  top: -4px;
+[data-sorting-tasks] [data-task-shifting] {
+  position: relative;
+  transform: translateY(var(--task-offset));
+  transition: transform 180ms cubic-bezier(0.2, 0.75, 0.25, 1);
 }
-.sortable-task[data-drop="after"]::after {
-  bottom: -4px;
+
+[data-sorting-tasks] [data-task-row][data-dragging] {
+  z-index: 1;
+  transition: none;
+}
+
+[data-dragging] > .sortable-task .task {
+  cursor: grabbing;
+  box-shadow: var(--popover-shadow);
+}
+
+[data-task-row] > .sortable-task .task-copy {
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sorting-tasks] [data-task-shifting] {
+    transition: none;
+  }
+}
+
+@supports selector(::-webkit-scrollbar) {
+  .settings-panel {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  .settings-panel::-webkit-scrollbar {
+    width: 8px;
+  }
+  .settings-panel::-webkit-scrollbar-track {
+    background: var(--scroll-track);
+  }
+  .settings-panel::-webkit-scrollbar-thumb {
+    border: 2px solid var(--scroll-track);
+    border-radius: 10px;
+    background: var(--scroll-thumb);
+  }
 }
 
 .task-grip {

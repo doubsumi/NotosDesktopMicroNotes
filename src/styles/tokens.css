@@ -6,6 +6,8 @@
   --subtle: #757575;
   --hover: #f4f4f4;
   --focus: #666;
+  --scroll-track: #f1f1f1;
+  --scroll-thumb: #a6a6a6;
   --focus-ring: #00000040;
   --soft: #f4f4f4;
   --border: #dedede;
@@ -66,6 +68,8 @@
   --subtle: #a1a3ac;
   --hover: #34363e;
   --focus: #a4b5db;
+  --scroll-track: #24262c;
+  --scroll-thumb: #6b6f7b;
   --focus-ring: #a4b5db70;
   --soft: #282a31;
   --border: #41434c;

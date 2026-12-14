@@ -1,7 +1,7 @@
 import { useLanguage, useText } from "../../app/i18n";
 import { TooltipButton } from "../../app/TooltipButton";
 import { GripVertical } from "lucide-react";
-import { useState, type DragEvent } from "react";
+import { useTaskDrag, type MoveTask } from "./useTaskDrag";
 import { TaskCard, type TaskActions } from "./TaskCard";
 import type { Task } from "./taskApi";
 import { groupTasks, taskViews, type TaskPane } from "./taskViews";
@@ -14,7 +14,7 @@ interface TaskListProps extends TaskActions {
   pending: ReadonlySet<string>;
   departing: ReadonlyMap<string, Task>;
   onRetry: () => void;
-  onMove: (id: string, targetId: string, after: boolean) => void;
+  onMove: MoveTask;
 }
 
 const panes: {
@@ -42,29 +42,7 @@ export function TaskList({
 }: TaskListProps) {
   const t = useText();
   const english = useLanguage() === "en";
-  const [dragged, setDragged] = useState<Task | null>(null);
-  const [drop, setDrop] = useState<{ id: string; after: boolean } | null>(null);
-
-  function endDrag() {
-    setDragged(null);
-    setDrop(null);
-  }
-
-  function canDropOn(task: Task) {
-    return (
-      dragged !== null &&
-      dragged.id !== task.id &&
-      !pending.has(task.id) &&
-      (pane === "today" ||
-        (dragged.category === task.category &&
-          dragged.parentId === task.parentId))
-    );
-  }
-
-  function belowMiddle(event: DragEvent<HTMLDivElement>) {
-    const box = event.currentTarget.getBoundingClientRect();
-    return event.clientY > box.top + box.height / 2;
-  }
+  const drag = useTaskDrag(onMove);
 
   function renderCard(task: Task, peers: Task[], historyDay?: string) {
     const sortable =
@@ -74,38 +52,6 @@ export function TaskList({
         className="sortable-task"
         data-departing={
           pane === "today" && departing.has(task.id) ? "" : undefined
-        }
-        data-drop={
-          drop?.id === task.id ? (drop.after ? "after" : "before") : undefined
-        }
-        onDragOver={
-          sortable
-            ? (event) => {
-                if (!canDropOn(task)) return;
-                event.preventDefault();
-                event.dataTransfer.dropEffect = "move";
-                const after = belowMiddle(event);
-                if (drop?.id !== task.id || drop.after !== after)
-                  setDrop({ id: task.id, after });
-              }
-            : undefined
-        }
-        onDragLeave={(event) => {
-          if (
-            drop?.id === task.id &&
-            !event.currentTarget.contains(event.relatedTarget as Node | null)
-          )
-            setDrop(null);
-        }}
-        onDrop={
-          sortable
-            ? (event) => {
-                if (!dragged || !canDropOn(task)) return;
-                event.preventDefault();
-                onMove(dragged.id, task.id, belowMiddle(event));
-                endDrag();
-              }
-            : undefined
         }
       >
         <TaskCard
@@ -122,16 +68,6 @@ export function TaskList({
                 className="task-grip"
                 tooltip={t("拖动排序，或按 Ctrl 加方向键")}
                 aria-label={t("拖动排序")}
-                draggable
-                onDragStart={(event) => {
-                  event.dataTransfer.effectAllowed = "move";
-                  event.dataTransfer.setData(
-                    "application/x-notos-task",
-                    task.id,
-                  );
-                  setDragged(task);
-                }}
-                onDragEnd={endDrag}
                 onKeyDown={(event) => {
                   if (
                     !event.ctrlKey ||
@@ -143,7 +79,7 @@ export function TaskList({
                   const index = peers.findIndex((peer) => peer.id === task.id);
                   const target = peers[index + (after ? 1 : -1)];
                   if (target && !pending.has(target.id))
-                    onMove(task.id, target.id, after);
+                    void onMove(task.id, target.id, after);
                 }}
               >
                 <GripVertical size={13} />
@@ -155,10 +91,20 @@ export function TaskList({
     );
   }
 
+  function sortableRow(task: Task) {
+    if (pane === "completed") return {};
+    const locked = pending.size > 0 || departing.size > 0;
+    return {
+      "data-task-row": task.id,
+      "data-sort-disabled": locked ? "" : undefined,
+      ...drag.rowHandlers,
+    };
+  }
+
   function renderGroups(tasks: Task[], historyDay?: string) {
     const groups = groupTasks(tasks);
     return groups.map(({ task, children }) => (
-      <li key={task.id} className="task-group">
+      <li key={task.id} className="task-group" {...sortableRow(task)}>
         {renderCard(
           task,
           tasks.filter((item) => item.parentId === task.parentId),
@@ -167,7 +113,9 @@ export function TaskList({
         {children.length > 0 && (
           <ul className="subtasks" aria-label={t("子任务")}>
             {children.map((child) => (
-              <li key={child.id}>{renderCard(child, children, historyDay)}</li>
+              <li key={child.id} {...sortableRow(child)}>
+                {renderCard(child, children, historyDay)}
+              </li>
             ))}
           </ul>
         )}
@@ -198,7 +146,7 @@ export function TaskList({
               type="button"
               aria-pressed={pane === id}
               onClick={() => {
-                endDrag();
+                drag.reset();
                 setPane(id);
               }}
             >
@@ -227,7 +175,7 @@ export function TaskList({
           {showToday && (
             <ul className="task-list" aria-label={t("今日任务")}>
               {today.map((task) => (
-                <li className="task-group" key={task.id}>
+                <li className="task-group" key={task.id} {...sortableRow(task)}>
                   {renderCard(task, today)}
                 </li>
               ))}
