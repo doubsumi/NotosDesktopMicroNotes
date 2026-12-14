@@ -1,3 +1,4 @@
+import { useText } from "../../app/i18n";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 export interface MenuPosition {
@@ -15,7 +16,7 @@ export function TaskMenu({
   position,
   actions,
   onClose,
-  label = "任务操作",
+  label,
   anchor,
 }: {
   position: MenuPosition;
@@ -24,6 +25,7 @@ export function TaskMenu({
   label?: string;
   anchor?: HTMLButtonElement;
 }) {
+  const t = useText();
   const menu = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -74,7 +76,7 @@ export function TaskMenu({
       className="task-menu"
       ref={menu}
       role="menu"
-      aria-label={label}
+      aria-label={label ?? t("任务操作")}
       onContextMenu={(event) => {
         event.preventDefault();
         event.stopPropagation();

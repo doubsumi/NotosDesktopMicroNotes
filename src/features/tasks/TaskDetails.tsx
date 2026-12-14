@@ -1,3 +1,4 @@
+import { useText } from "../../app/i18n";
 import { TooltipButton } from "../../app/TooltipButton";
 import { useEffect, useState } from "react";
 import Markdown, { defaultUrlTransform } from "react-markdown";
@@ -8,6 +9,7 @@ import { TaskWindowFrame } from "../../app/TaskWindowFrame";
 const imageReference = /^attachment:(\d+)$/;
 
 export function TaskDetails({ taskId }: { taskId: string }) {
+  const t = useText();
   const [content, setContent] = useState<
     (TaskContent & { title: string }) | null
   >(null);
@@ -20,7 +22,7 @@ export function TaskDetails({ taskId }: { taskId: string }) {
         if (!cancelled) setContent(result);
       },
       () => {
-        if (!cancelled) setError("无法加载任务内容。");
+        if (!cancelled) setError(t("无法加载任务内容。"));
       },
     );
     return () => {
@@ -31,7 +33,7 @@ export function TaskDetails({ taskId }: { taskId: string }) {
   const images = new Map(content?.images.map((image) => [image.id, image]));
 
   return (
-    <TaskWindowFrame title={content?.title ?? "任务内容"}>
+    <TaskWindowFrame title={content?.title ?? t("任务内容")}>
       <div className="task-details-body">
         {error && (
           <p className="composer-error" role="alert">
@@ -53,7 +55,13 @@ export function TaskDetails({ taskId }: { taskId: string }) {
                   const id =
                     typeof src === "string" && imageReference.exec(src)?.[1];
                   const image = id && images.get(Number(id));
-                  if (!image) return <span>{alt || "图片"}（未嵌入）</span>;
+                  if (!image)
+                    return (
+                      <span>
+                        {alt || t("图片")}
+                        {t("（未嵌入）")}
+                      </span>
+                    );
                   return (
                     <img
                       src={`data:${image.mimeType};base64,${image.dataBase64}`}
@@ -71,7 +79,7 @@ export function TaskDetails({ taskId }: { taskId: string }) {
                       onClick={() => {
                         setError("");
                         void openWebLink(href).catch(() =>
-                          setError("无法打开链接。"),
+                          setError(t("无法打开链接。")),
                         );
                       }}
                     >
@@ -86,7 +94,7 @@ export function TaskDetails({ taskId }: { taskId: string }) {
             </Markdown>
           </div>
         ) : (
-          !error && <p role="status">正在加载任务内容…</p>
+          !error && <p role="status">{t("正在加载任务内容…")}</p>
         )}
       </div>
     </TaskWindowFrame>

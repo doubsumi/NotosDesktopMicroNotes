@@ -1,3 +1,4 @@
+import { useText } from "../../app/i18n";
 import {
   useCallback,
   useEffect,
@@ -9,7 +10,7 @@ import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
 import { syntaxHighlighting } from "@codemirror/language";
 import { classHighlighter } from "@lezer/highlight";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import {
@@ -60,8 +61,10 @@ export function Composer({
   inline?: boolean;
   defaultCategory?: TaskCategory;
 }) {
+  const t = useText();
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView | null>(null);
+  const editorLabels = useRef(new Compartment());
   const titleInput = useRef<HTMLInputElement>(null);
   const categoryTrigger = useRef<HTMLButtonElement>(null);
   const files = useRef(new Map<number, { file: File; url: string }>());
@@ -113,17 +116,18 @@ export function Composer({
       );
       await createTask(title, { contentMarkdown: source, images }, category);
       if (editor.current !== view) return;
-      view.setState(makeEditorState());
+      const labels = editorLabels.current.get(view.state) ?? [];
+      view.setState(makeEditorState(labels));
       clearImages(files.current);
       setTitle("");
       titleInput.current?.focus();
     } catch (error) {
       setImageError(
         error === "invalid_task"
-          ? "标题限 120 字，正文限 64 KB。"
+          ? t("标题限 120 字，正文限 64 KB。")
           : error === "invalid_images"
-            ? "无法保存图片，请检查文件格式和大小。"
-            : "任务保存失败，输入内容已保留。",
+            ? t("无法保存图片，请检查文件格式和大小。")
+            : t("任务保存失败，输入内容已保留。"),
       );
     } finally {
       saving.current = false;
@@ -146,7 +150,7 @@ export function Composer({
       all.reduce((sum, file) => sum + file.size, 0) > 15 * mib
     ) {
       setImageError(
-        "支持 PNG、JPEG、GIF 和 WebP。最多 8 张，每张 5 MB，总计 15 MB。",
+        t("支持 PNG、JPEG、GIF 和 WebP。最多 8 张，每张 5 MB，总计 15 MB。"),
       );
       return;
     }
@@ -154,7 +158,7 @@ export function Composer({
     const references = incoming.map((file) => {
       const id = nextImageId.current++;
       files.current.set(id, { file, url: URL.createObjectURL(file) });
-      return `![图片](attachment:${id})`;
+      return `![${t("图片")}](attachment:${id})`;
     });
     view.dispatch(
       view.state.replaceSelection(`\n\n${references.join("\n\n")}\n\n`),
@@ -167,7 +171,7 @@ export function Composer({
     submitAction.current = () => void submit();
   });
 
-  function makeEditorState() {
+  function makeEditorState(labels: import("@codemirror/state").Extension = []) {
     return EditorState.create({
       extensions: [
         markdown(),
@@ -175,10 +179,7 @@ export function Composer({
         history(),
         syntaxHighlighting(classHighlighter),
         EditorView.lineWrapping,
-        EditorView.contentAttributes.of({
-          "aria-label": "任务正文 Markdown",
-        }),
-        placeholder("正文（可选，支持 Markdown）"),
+        editorLabels.current.of(labels),
         keymap.of([
           {
             key: "Ctrl-Enter",
@@ -234,6 +235,17 @@ export function Composer({
     };
   }, []);
 
+  useEffect(() => {
+    editor.current?.dispatch({
+      effects: editorLabels.current.reconfigure([
+        EditorView.contentAttributes.of({
+          "aria-label": t("任务正文 Markdown"),
+        }),
+        placeholder(t("正文（可选，支持 Markdown）")),
+      ]),
+    });
+  }, [t]);
+
   const composerContent = (
     <>
       <div className="composer-category">
@@ -241,7 +253,7 @@ export function Composer({
           type="button"
           className="task-category"
           ref={categoryTrigger}
-          aria-label={`录入任务分类，${category === "daily" ? "日常任务" : "其他任务"}`}
+          aria-label={`${t("录入任务分类")}: ${category === "daily" ? t("日常任务") : t("其他任务")}`}
           aria-haspopup="menu"
           aria-expanded={categoryMenu !== null}
           disabled={busy}
@@ -254,17 +266,17 @@ export function Composer({
             openCategoryMenu();
           }}
         >
-          {category === "daily" ? "日常任务" : "其他任务"}
+          {category === "daily" ? t("日常任务") : t("其他任务")}
           <ChevronDown size={13} aria-hidden="true" />
         </button>
         {categoryMenu && (
           <TaskMenu
             position={categoryMenu}
-            label="录入任务分类"
+            label={t("录入任务分类")}
             anchor={categoryTrigger.current ?? undefined}
             onClose={closeCategoryMenu}
             actions={categoryOptions.map(({ value, label }) => ({
-              label,
+              label: t(label),
               selected: category === value,
               run: () => setCategory(value),
             }))}
@@ -280,8 +292,8 @@ export function Composer({
         <input
           className="composer-title"
           ref={titleInput}
-          placeholder="标题"
-          aria-label="标题"
+          placeholder={t("标题")}
+          aria-label={t("标题")}
           required
           maxLength={120}
           value={title}
@@ -306,7 +318,7 @@ export function Composer({
           disabled={!title.trim() || busy}
           aria-keyshortcuts="Control+Enter"
         >
-          <span>{busy ? "正在添加…" : "添加任务"}</span>
+          <span>{busy ? t("正在添加…") : t("添加任务")}</span>
           <span className="submit-shortcut" aria-hidden="true">
             <kbd>Ctrl ↵</kbd>
             <ArrowRight size={15} />
@@ -321,7 +333,7 @@ export function Composer({
       {composerContent}
     </section>
   ) : (
-    <TaskWindowFrame title="录入任务">
+    <TaskWindowFrame title={t("录入任务")}>
       <section className="composer task-window-editor">
         {composerContent}
       </section>

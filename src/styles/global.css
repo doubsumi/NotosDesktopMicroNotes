@@ -49,7 +49,20 @@ button:disabled {
   height: 100vh;
   flex-direction: column;
   overflow: hidden;
-  background: var(--background);
+  background:
+    linear-gradient(
+      color-mix(
+        in srgb,
+        var(--background) calc((1 - var(--background-opacity)) * 100%),
+        transparent
+      ),
+      color-mix(
+        in srgb,
+        var(--background) calc((1 - var(--background-opacity)) * 100%),
+        transparent
+      )
+    ),
+    var(--background-image) center / cover no-repeat;
 }
 
 .window-bar {
@@ -134,8 +147,7 @@ button:disabled {
 
 @media (min-width: 680px) {
   .workspace {
-    grid-template-columns: minmax(210px, 28vw) minmax(0, 1fr);
-    gap: 16px;
+    gap: 4px;
   }
 
   .inline-composer {
@@ -145,6 +157,27 @@ button:disabled {
   .inline-composer form {
     min-height: 0;
   }
+}
+
+.quick-entry {
+  min-width: 0;
+  min-height: 0;
+}
+.entry-divider {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+}
+.entry-divider::before {
+  position: absolute;
+  inset: 4px 4px;
+  border-radius: 2px;
+  background: var(--border);
+  content: "";
+}
+.entry-divider:hover::before,
+.entry-divider:focus-visible::before {
+  background: var(--focus);
 }
 
 .quick-entry-trigger {
@@ -234,11 +267,63 @@ button:disabled {
   padding: 10px 1px 3px;
   cursor: pointer;
 }
+.settings-column {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 6px;
+}
+.settings-file {
+  position: relative;
+  cursor: pointer;
+}
+.settings-file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.settings-file:focus-within {
+  outline: 2px solid var(--focus);
+}
+.settings-range-label input {
+  display: block;
+  width: 100%;
+}
+.background-preview {
+  height: 54px;
+  border-radius: 5px;
+  background-position: center;
+  background-size: cover;
+}
+.background-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.background-actions button {
+  min-width: 0;
+}
+.task-tags {
+  flex-wrap: wrap;
+}
+.settings-select {
+  min-width: 110px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--text);
+}
+.settings-range-label {
+  color: var(--muted);
+  font-size: 12px;
+}
 .settings-panel .composer-error {
   margin-top: 7px;
 }
 
-.settings-row input {
+.settings-row input[type="checkbox"] {
   appearance: none;
   width: 34px;
   height: 20px;
@@ -250,7 +335,7 @@ button:disabled {
   cursor: pointer;
 }
 
-.settings-row input::before {
+.settings-row input[type="checkbox"]::before {
   display: block;
   width: 14px;
   height: 14px;

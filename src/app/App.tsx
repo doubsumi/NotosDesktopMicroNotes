@@ -1,3 +1,4 @@
+import { useText } from "./i18n";
 import { TooltipButton } from "./TooltipButton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
@@ -25,7 +26,12 @@ export function App({
   theme,
   pending: themePending,
   toggleTheme,
+  language,
+  changeLanguage,
+  background,
+  saveBackground,
 }: ReturnType<typeof useTheme>) {
+  const t = useText();
   const [snapshot, setSnapshot] = useState<TaskSnapshot | null>(null);
   const [pane, setPane] = useState<TaskPane>("today");
   const [loadFailed, setLoadFailed] = useState(false);
@@ -33,6 +39,10 @@ export function App({
   const [feedback, setFeedback] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [wide, setWide] = useState(() => window.innerWidth >= 680);
+  const [entryWidth, setEntryWidth] = useState(248);
+  const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
+  const entryMax = Math.max(210, viewportWidth - 350);
+  const visibleEntryWidth = Math.min(entryWidth, entryMax);
   const [departing, setDeparting] = useState<Map<string, Task>>(new Map());
   const loadSequence = useRef(0);
   const busyIds = useRef(new Set<string>());
@@ -51,7 +61,10 @@ export function App({
   }, []);
 
   useEffect(() => {
-    const onResize = () => setWide(window.innerWidth >= 680);
+    const onResize = () => {
+      setWide(window.innerWidth >= 680);
+      setViewportWidth(window.innerWidth);
+    };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -115,9 +128,9 @@ export function App({
     } catch (error) {
       return error === "invalid_note" || error === "invalid_task"
         ? kind === "subtask"
-          ? "标题限单行 120 字。"
-          : "备注最多 64 KB。"
-        : "保存失败，输入内容已保留。";
+          ? t("标题限单行 120 字。")
+          : t("备注最多 64 KB。")
+        : t("保存失败，输入内容已保留。");
     }
   }
 
@@ -145,7 +158,7 @@ export function App({
         );
         await new Promise<void>((resolve) => window.setTimeout(resolve, 520));
       },
-      "任务操作失败，请重试。",
+      t("任务操作失败，请重试。"),
     ).finally(() => {
       if (!task) return;
       setDeparting((current) => {
@@ -160,16 +173,26 @@ export function App({
   function showTaskWindow(taskId?: string) {
     const category = pane === "daily" ? "daily" : "other";
     void openTaskWindow(taskId, taskId ? undefined : category).catch(() =>
-      setFeedback("无法打开任务窗口。"),
+      setFeedback(t("无法打开任务窗口。")),
     );
   }
 
-  const themeLabel = theme === "night" ? "切换到白昼模式" : "切换到黑夜模式";
+  const themeLabel =
+    theme === "night" ? t("切换到白昼模式") : t("切换到黑夜模式");
 
   return (
     <div className="app-shell">
       <WindowBar active={views?.today.length ?? null} onError={setFeedback} />
-      <main className="workspace">
+      <main
+        className="workspace"
+        style={
+          wide
+            ? {
+                gridTemplateColumns: `${visibleEntryWidth}px 10px minmax(0, 1fr)`,
+              }
+            : undefined
+        }
+      >
         <aside className="quick-entry">
           {wide ? (
             <Composer
@@ -180,14 +203,56 @@ export function App({
             <TooltipButton
               type="button"
               className="quick-entry-trigger"
-              tooltip="录入任务"
-              aria-label="录入任务"
+              tooltip={t("录入任务")}
+              aria-label={t("录入任务")}
               onClick={() => showTaskWindow()}
             >
               <Plus size={17} aria-hidden="true" />
             </TooltipButton>
           )}
         </aside>
+        {wide && (
+          <div
+            className="entry-divider"
+            role="separator"
+            tabIndex={0}
+            aria-label={t("调整录入面板宽度")}
+            aria-orientation="vertical"
+            aria-valuemin={210}
+            aria-valuemax={entryMax}
+            aria-valuenow={visibleEntryWidth}
+            onPointerDown={(event) => {
+              if (event.button === 0)
+                event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              if (!event.currentTarget.hasPointerCapture(event.pointerId))
+                return;
+              const left =
+                event.currentTarget.parentElement!.getBoundingClientRect().left;
+              setEntryWidth(
+                Math.max(
+                  210,
+                  Math.min(entryMax, Math.round(event.clientX - left - 22)),
+                ),
+              );
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
+                return;
+              event.preventDefault();
+              setEntryWidth(
+                Math.max(
+                  210,
+                  Math.min(
+                    entryMax,
+                    visibleEntryWidth + (event.key === "ArrowLeft" ? -12 : 12),
+                  ),
+                ),
+              );
+            }}
+          />
+        )}
         <TaskList
           views={views}
           pane={pane}
@@ -205,7 +270,7 @@ export function App({
             void mutate(
               id,
               () => moveTask(id, targetId, after, pane === "today"),
-              "任务排序失败，请重试。",
+              t("任务排序失败，请重试。"),
             )
           }
           onSave={saveTaskDetails}
@@ -220,8 +285,8 @@ export function App({
         <TooltipButton
           type="button"
           className="utility-button"
-          tooltip="设置"
-          aria-label="设置"
+          tooltip={t("设置")}
+          aria-label={t("设置")}
           aria-haspopup="dialog"
           onClick={() => setSettingsOpen(true)}
         >
@@ -234,7 +299,7 @@ export function App({
           aria-label={themeLabel}
           disabled={themePending}
           onClick={() =>
-            void toggleTheme().catch(() => setFeedback("无法保存显示模式。"))
+            void toggleTheme().catch(() => setFeedback(t("无法保存显示模式。")))
           }
         >
           {theme === "night" ? (
@@ -244,7 +309,15 @@ export function App({
           )}
         </TooltipButton>
       </footer>
-      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && (
+        <SettingsPanel
+          onClose={() => setSettingsOpen(false)}
+          language={language}
+          onLanguageChange={changeLanguage}
+          background={background}
+          onBackgroundChange={saveBackground}
+        />
+      )}
     </div>
   );
 }

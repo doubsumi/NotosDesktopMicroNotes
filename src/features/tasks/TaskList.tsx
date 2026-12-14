@@ -1,3 +1,4 @@
+import { useLanguage, useText } from "../../app/i18n";
 import { TooltipButton } from "../../app/TooltipButton";
 import { GripVertical } from "lucide-react";
 import { useState, type DragEvent } from "react";
@@ -16,7 +17,10 @@ interface TaskListProps extends TaskActions {
   onMove: (id: string, targetId: string, after: boolean) => void;
 }
 
-const panes: { id: TaskPane; label: string }[] = [
+const panes: {
+  id: TaskPane;
+  label: Parameters<ReturnType<typeof useText>>[0];
+}[] = [
   { id: "today", label: "今日任务" },
   { id: "daily", label: "日常任务" },
   { id: "other", label: "其他任务" },
@@ -36,6 +40,8 @@ export function TaskList({
   onOpen,
   onSave,
 }: TaskListProps) {
+  const t = useText();
+  const english = useLanguage() === "en";
   const [dragged, setDragged] = useState<Task | null>(null);
   const [drop, setDrop] = useState<{ id: string; after: boolean } | null>(null);
 
@@ -114,8 +120,8 @@ export function TaskList({
               <TooltipButton
                 type="button"
                 className="task-grip"
-                tooltip="拖动排序，或按 Ctrl 加方向键"
-                aria-label="拖动排序"
+                tooltip={t("拖动排序，或按 Ctrl 加方向键")}
+                aria-label={t("拖动排序")}
                 draggable
                 onDragStart={(event) => {
                   event.dataTransfer.effectAllowed = "move";
@@ -159,7 +165,7 @@ export function TaskList({
           historyDay,
         )}
         {children.length > 0 && (
-          <ul className="subtasks" aria-label="子任务">
+          <ul className="subtasks" aria-label={t("子任务")}>
             {children.map((child) => (
               <li key={child.id}>{renderCard(child, children, historyDay)}</li>
             ))}
@@ -184,8 +190,8 @@ export function TaskList({
   return (
     <section className="pane tasks" aria-labelledby="tasks-heading">
       <div className="pane-heading task-heading">
-        <h2 id="tasks-heading">我的任务</h2>
-        <div className="task-tags" role="group" aria-label="任务面板">
+        <h2 id="tasks-heading">{t("我的任务")}</h2>
+        <div className="task-tags" role="group" aria-label={t("任务面板")}>
           {panes.map(({ id, label }) => (
             <button
               key={id}
@@ -196,30 +202,30 @@ export function TaskList({
                 setPane(id);
               }}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
       </div>
       {loadFailed ? (
         <div className="empty">
-          <p role="alert">无法加载最新任务。</p>
+          <p role="alert">{t("无法加载最新任务。")}</p>
           <button className="retry" type="button" onClick={onRetry}>
-            重试
+            {t("重试")}
           </button>
         </div>
       ) : !views ? (
         <p className="empty" role="status">
-          正在加载任务…
+          {t("正在加载任务…")}
         </p>
       ) : !(showToday || showDaily || showOther || showCompleted) ? (
         <p className="empty">
-          {pane === "completed" ? "还没有已完成任务" : "还没有待办任务"}
+          {pane === "completed" ? t("还没有已完成任务") : t("还没有待办任务")}
         </p>
       ) : (
         <div className="task-scroll" key={pane}>
           {showToday && (
-            <ul className="task-list" aria-label="今日任务">
+            <ul className="task-list" aria-label={t("今日任务")}>
               {today.map((task) => (
                 <li className="task-group" key={task.id}>
                   {renderCard(task, today)}
@@ -228,25 +234,29 @@ export function TaskList({
             </ul>
           )}
           {showDaily && (
-            <ul className="task-list" aria-label="日常任务">
+            <ul className="task-list" aria-label={t("日常任务")}>
               {renderGroups(views.daily, views.day)}
             </ul>
           )}
           {showOther && (
-            <ul className="task-list" aria-label="其他任务">
+            <ul className="task-list" aria-label={t("其他任务")}>
               {renderGroups(views.other)}
             </ul>
           )}
           {showCompleted && (
-            <ul className="task-list" aria-label="已完成任务">
+            <ul className="task-list" aria-label={t("已完成任务")}>
               {views.completedDaily.map(({ day, tasks }) => (
                 <li key={day} className="history-card task-group">
                   <details>
                     <summary>
                       <time dateTime={day}>
-                        {day.replaceAll("-", "/")}日常任务
+                        {day.replaceAll("-", "/")}
+                        {english ? " " : ""}
+                        {t("日常任务")}
                       </time>
-                      <span>{tasks.length} 项</span>
+                      <span>
+                        {tasks.length} {t("项")}
+                      </span>
                     </summary>
                     <ul className="task-list">{renderGroups(tasks, day)}</ul>
                   </details>

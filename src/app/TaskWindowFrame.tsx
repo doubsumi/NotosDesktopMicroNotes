@@ -1,3 +1,4 @@
+import { useText } from "./i18n";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { X } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
@@ -10,6 +11,7 @@ export function TaskWindowFrame({
   title: string;
   children: ReactNode;
 }) {
+  const t = useText();
   function close() {
     void getCurrentWindow().close();
   }
@@ -33,8 +35,8 @@ export function TaskWindowFrame({
         <h1 data-tauri-drag-region>{title}</h1>
         <TooltipButton
           type="button"
-          aria-label="关闭窗口"
-          tooltip="关闭窗口"
+          aria-label={t("关闭窗口")}
+          tooltip={t("关闭窗口")}
           onClick={close}
         >
           <X size={17} />

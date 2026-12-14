@@ -1,3 +1,4 @@
+import { useText, useLanguage } from "./i18n";
 import { TooltipButton } from "./TooltipButton";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Minus, Pin, PinOff, Square, X } from "lucide-react";
@@ -21,6 +22,8 @@ interface WindowBarProps {
 }
 
 export function WindowBar({ active, onError }: WindowBarProps) {
+  const t = useText();
+  const english = useLanguage() === "en";
   const [pinned, setPinned] = useState(true);
   const [changingPin, setChangingPin] = useState(false);
 
@@ -28,7 +31,7 @@ export function WindowBar({ active, onError }: WindowBarProps) {
     try {
       await action();
     } catch {
-      onError("窗口操作失败");
+      onError(t("窗口操作失败"));
     }
   }
 
@@ -47,16 +50,18 @@ export function WindowBar({ active, onError }: WindowBarProps) {
       <header className="window-bar" data-tauri-drag-region>
         <div className="brand" data-tauri-drag-region>
           <img src={appIcon} width="20" height="20" alt="" />
-          <h1>NotosDesktopMicroNotes</h1>
+          <h1>{english ? "NotosDesktopMicroNotes" : "南风备忘录"}</h1>
         </div>
         <div className="window-actions">
           {active !== null && (
-            <span className="active-count">{active} 项待办</span>
+            <span className="active-count">
+              {active} {t("项待办")}
+            </span>
           )}
           <TooltipButton
             type="button"
-            tooltip={pinned ? "取消窗口置顶" : "窗口置顶"}
-            aria-label="窗口置顶"
+            tooltip={pinned ? t("取消窗口置顶") : t("窗口置顶")}
+            aria-label={t("窗口置顶")}
             aria-pressed={pinned}
             disabled={changingPin}
             onClick={() => void togglePin()}
@@ -65,16 +70,16 @@ export function WindowBar({ active, onError }: WindowBarProps) {
           </TooltipButton>
           <TooltipButton
             type="button"
-            tooltip="最小化"
-            aria-label="最小化"
+            tooltip={t("最小化")}
+            aria-label={t("最小化")}
             onClick={() => void operate(() => getCurrentWindow().minimize())}
           >
             <Minus size={16} />
           </TooltipButton>
           <TooltipButton
             type="button"
-            tooltip="最大化或还原"
-            aria-label="最大化或还原"
+            tooltip={t("最大化或还原")}
+            aria-label={t("最大化或还原")}
             onClick={() =>
               void operate(() => getCurrentWindow().toggleMaximize())
             }
@@ -83,8 +88,8 @@ export function WindowBar({ active, onError }: WindowBarProps) {
           </TooltipButton>
           <TooltipButton
             type="button"
-            tooltip="关闭"
-            aria-label="关闭"
+            tooltip={t("关闭")}
+            aria-label={t("关闭")}
             onClick={() => void operate(() => getCurrentWindow().close())}
           >
             <X size={16} />

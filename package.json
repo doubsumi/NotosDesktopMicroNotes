@@ -1,6 +1,6 @@
 {
   "name": "notos-desktop-micro-notes",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.25.0",
@@ -29,7 +29,7 @@
     "lucide-react": "^1.91.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-markdown": "^10.1.0",
+    "react-markdown": "^10.2.0",
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {

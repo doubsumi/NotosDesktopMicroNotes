@@ -50,15 +50,15 @@ pub(crate) async fn open_task_window(
         .build()
         .map_err(|_| "window_error")?;
 
-    if let Some(monitor) = parent_monitor {
-        if let Ok(size) = child.outer_size() {
-            let area = monitor.work_area();
-            let x = area.position.x + (area.size.width.saturating_sub(size.width) / 2) as i32;
-            let y = area.position.y + (area.size.height.saturating_sub(size.height) / 2) as i32;
-            child
-                .set_position(PhysicalPosition::new(x, y))
-                .map_err(|_| "window_error")?;
-        }
+    if let Some(monitor) = parent_monitor
+        && let Ok(size) = child.outer_size()
+    {
+        let area = monitor.work_area();
+        let x = area.position.x + (area.size.width.saturating_sub(size.width) / 2) as i32;
+        let y = area.position.y + (area.size.height.saturating_sub(size.height) / 2) as i32;
+        child
+            .set_position(PhysicalPosition::new(x, y))
+            .map_err(|_| "window_error")?;
     }
     Ok(())
 }

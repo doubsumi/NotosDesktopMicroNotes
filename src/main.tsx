@@ -4,6 +4,7 @@ import { App } from "./app/App";
 import { Composer } from "./features/composer/Composer";
 import { TaskDetails } from "./features/tasks/TaskDetails";
 import { useTheme } from "./app/useTheme";
+import { LanguageContext } from "./app/i18n";
 import "./styles/global.css";
 
 const root = document.getElementById("root");
@@ -14,10 +15,17 @@ const composeCategory = search.get("category") === "daily" ? "daily" : "other";
 
 function Application() {
   const theme = useTheme();
-  if (taskId) return <TaskDetails taskId={taskId} />;
-  if (search.has("compose"))
-    return <Composer defaultCategory={composeCategory} />;
-  return <App {...theme} />;
+  return (
+    <LanguageContext.Provider value={theme.language}>
+      {taskId ? (
+        <TaskDetails taskId={taskId} />
+      ) : search.has("compose") ? (
+        <Composer defaultCategory={composeCategory} />
+      ) : (
+        <App {...theme} />
+      )}
+    </LanguageContext.Provider>
+  );
 }
 
 createRoot(root).render(

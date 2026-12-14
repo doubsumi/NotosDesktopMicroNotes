@@ -25,7 +25,7 @@ pub(crate) struct TaskContent {
     images: Vec<Image>,
 }
 
-fn matches_image_type(mime: &str, bytes: &[u8]) -> bool {
+pub(crate) fn matches_image_type(mime: &str, bytes: &[u8]) -> bool {
     match mime {
         "image/png" => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
         "image/jpeg" => bytes.starts_with(b"\xff\xd8\xff"),

@@ -21,7 +21,11 @@ pub fn run() {
             settings::get_autostart,
             settings::set_autostart,
             settings::get_theme,
-            settings::set_theme
+            settings::set_theme,
+            settings::get_language,
+            settings::set_language,
+            settings::get_background,
+            settings::set_background
         ])
         .setup(|app| {
             app.manage(tasks::TaskStore(app.path().app_data_dir()?));

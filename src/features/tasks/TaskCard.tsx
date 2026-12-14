@@ -1,3 +1,4 @@
+import { useText } from "../../app/i18n";
 import {
   memo,
   useCallback,
@@ -59,6 +60,7 @@ export function TaskCard({
   historyDay?: string;
   dragHandle?: ReactNode;
 }) {
+  const t = useText();
   const card = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const [menu, setMenu] = useState<MenuPosition | null>(null);
@@ -111,7 +113,7 @@ export function TaskCard({
     }
   }
 
-  const editLabel = editing === "note" ? "备注" : "子任务";
+  const editLabel = editing === "note" ? t("备注") : t("子任务");
 
   return (
     <article
@@ -119,7 +121,7 @@ export function TaskCard({
       data-completed={task.completed}
       ref={card}
       tabIndex={0}
-      aria-label={isSubtask ? "子任务" : "任务"}
+      aria-label={isSubtask ? t("子任务") : t("任务")}
       aria-haspopup="menu"
       onContextMenu={(event) => {
         if (event.target instanceof HTMLTextAreaElement) return;
@@ -158,13 +160,15 @@ export function TaskCard({
         {dragHandle}
         {task.completed && (
           <span className="completion-stamp" aria-hidden="true">
-            已完成
+            {t("已完成")}
           </span>
         )}
         <input
           className="task-check"
           type="checkbox"
-          aria-label={task.completed ? "已完成，右键可取消完成" : "完成任务"}
+          aria-label={
+            task.completed ? t("已完成，右键可取消完成") : t("完成任务")
+          }
           checked={task.completed}
           disabled={task.completed || pending}
           onChange={() => onAction(task.id, "complete")}
@@ -192,14 +196,14 @@ export function TaskCard({
           {error && <p role="alert">{error}</p>}
           <div className="task-editor-actions">
             <button type="button" onClick={finishEditing} disabled={saving}>
-              取消
+              {t("取消")}
             </button>
             <button
               className="task-editor-save"
               type="submit"
               disabled={saving || (editing === "subtask" && !text.trim())}
             >
-              {saving ? "保存中…" : "保存"}
+              {saving ? t("保存中…") : t("保存")}
             </button>
           </div>
         </form>
@@ -210,10 +214,10 @@ export function TaskCard({
           onClose={closeMenu}
           actions={[
             ...(task.hasContent
-              ? [{ label: "查看任务内容", run: () => onOpen(task.id) }]
+              ? [{ label: t("查看任务内容"), run: () => onOpen(task.id) }]
               : []),
             {
-              label: task.completed ? "取消完成" : "标记完成",
+              label: task.completed ? t("取消完成") : t("标记完成"),
               run: () =>
                 onAction(
                   task.id,
@@ -222,12 +226,12 @@ export function TaskCard({
                 ),
             },
             ...(!isSubtask && !task.cancelled
-              ? [{ label: "添加子任务", run: () => edit("subtask") }]
+              ? [{ label: t("添加子任务"), run: () => edit("subtask") }]
               : []),
             ...(!task.cancelled
               ? [
                   {
-                    label: task.noteMarkdown ? "编辑备注" : "添加备注",
+                    label: task.noteMarkdown ? t("编辑备注") : t("添加备注"),
                     run: () => edit("note"),
                   },
                 ]
@@ -235,7 +239,7 @@ export function TaskCard({
             ...(!task.completed
               ? [
                   {
-                    label: "今日取消此任务",
+                    label: t("今日取消此任务"),
                     run: () => onAction(task.id, "cancel"),
                   },
                 ]
@@ -245,8 +249,8 @@ export function TaskCard({
                   {
                     label:
                       task.category === "daily"
-                        ? "将任务移出日常"
-                        : "移除此任务",
+                        ? t("将任务移出日常")
+                        : t("移除此任务"),
                     run: () => onAction(task.id, "retire"),
                   },
                 ]
