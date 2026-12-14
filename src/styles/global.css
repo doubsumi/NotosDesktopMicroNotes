@@ -30,7 +30,7 @@ button:disabled {
   max-width: min(280px, calc(100vw - 16px));
   padding: 5px 9px;
   border-radius: 7px;
-  background: var(--background);
+  background: var(--surface-background);
   color: var(--text);
   box-shadow: var(--popover-shadow);
   font-size: 12px;
@@ -44,23 +44,27 @@ button:disabled {
   outline-offset: 2px;
 }
 
+#root {
+  isolation: isolate;
+}
+
 .app-shell {
   position: relative;
-  isolation: isolate;
   display: flex;
   height: 100vh;
   flex-direction: column;
   overflow: hidden;
-  background: var(--background);
+  background: transparent;
 }
 
 .app-background {
-  position: absolute;
+  position: fixed;
   z-index: -1;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  opacity: var(--background-opacity);
   pointer-events: none;
 }
 
@@ -72,7 +76,7 @@ button:disabled {
   gap: 8px;
   min-height: 48px;
   padding: 6px 12px 6px 16px;
-  background: var(--background);
+  background: var(--surface-background);
   user-select: none;
 }
 
@@ -122,13 +126,13 @@ button:disabled {
   padding: 0;
   border: 0;
   border-radius: 7px;
-  background: var(--background);
+  background: transparent;
   color: var(--muted);
 }
 
 .window-actions button:hover,
 .window-actions button[aria-pressed="true"]:hover {
-  background: var(--hover);
+  background: var(--surface-hover);
 }
 
 .window-actions button[aria-pressed="true"] {
@@ -189,7 +193,7 @@ button:disabled {
   padding: 7px 4px;
   border: 1px dashed var(--border);
   border-radius: 8px;
-  background: var(--background);
+  background: var(--surface-background);
   color: var(--muted);
   font-size: 12px;
   white-space: nowrap;
@@ -206,7 +210,7 @@ button:disabled {
 }
 
 .quick-entry-trigger:hover {
-  background: var(--hover);
+  background: var(--surface-hover);
 }
 
 .utility-bar {
@@ -230,7 +234,7 @@ button:disabled {
 }
 
 .utility-button:hover:not(:disabled) {
-  background: var(--hover);
+  background: var(--surface-hover);
 }
 .utility-button:disabled {
   opacity: 0.45;
@@ -241,7 +245,7 @@ button:disabled {
   padding: 13px;
   border: 0;
   border-radius: 10px;
-  background: var(--background);
+  background: var(--surface-background);
   color: var(--text);
   box-shadow: var(--popover-shadow);
   max-height: calc(100vh - 30px);
@@ -310,9 +314,12 @@ button:disabled {
 .background-preview {
   display: block;
   width: 100%;
-  height: 54px;
+  height: auto;
   border-radius: 5px;
-  object-fit: cover;
+  max-height: min(160px, 38vh);
+  object-fit: contain;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
 }
 .background-actions {
   display: flex;
@@ -330,7 +337,7 @@ button:disabled {
   padding: 4px 6px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--soft);
+  background: var(--surface-soft);
   color: var(--text);
 }
 .settings-range-label {
@@ -349,7 +356,7 @@ button:disabled {
   padding: 2px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--soft);
+  background: var(--surface-soft);
   cursor: pointer;
 }
 
@@ -363,7 +370,7 @@ button:disabled {
 }
 
 .settings-row input:checked {
-  background: var(--button-background);
+  background: var(--surface-button);
 }
 .settings-row input:checked::before {
   background: var(--button-text);
@@ -409,7 +416,7 @@ button:disabled {
   padding: 3px 5px;
   border: 0;
   border-radius: 6px;
-  background: var(--soft);
+  background: var(--surface-soft);
   color: var(--muted);
   font-size: 11px;
   white-space: nowrap;
@@ -432,16 +439,16 @@ button:disabled {
 
 .task-category:hover:not(:disabled),
 .task-category[aria-expanded="true"] {
-  background: var(--hover);
+  background: var(--surface-hover);
 }
 
 .task-tags button[aria-pressed="true"] {
-  background: var(--button-background);
+  background: var(--surface-button);
   color: var(--button-text);
 }
 
 .task-tags button[aria-pressed="false"]:hover {
-  background: var(--hover);
+  background: var(--surface-hover);
 }
 
 .composer form {
@@ -458,7 +465,7 @@ button:disabled {
   padding: 5px 9px;
   border: 0;
   border-radius: 7px;
-  background: var(--background);
+  background: var(--surface-background);
   box-shadow: var(--surface-shadow);
   color: var(--text);
   font: inherit;
@@ -476,7 +483,7 @@ button:disabled {
   min-height: 0;
   flex-direction: column;
   border-radius: 11px;
-  background: var(--background);
+  background: var(--surface-background);
   box-shadow: var(--surface-shadow);
 }
 
@@ -549,7 +556,7 @@ button:disabled {
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--soft);
+  background: var(--surface-soft);
 }
 
 .attachment-preview img {
@@ -569,13 +576,13 @@ button:disabled {
   padding: 8px 12px;
   border: 0;
   border-radius: 9px;
-  background: var(--button-background);
+  background: var(--surface-button);
   color: var(--button-text);
   font-weight: 600;
 }
 
 .submit:hover:not(:disabled) {
-  background: var(--button-hover);
+  background: var(--surface-button-hover);
 }
 
 .submit:disabled {
@@ -627,7 +634,7 @@ button:disabled {
 .history-card {
   padding: 9px;
   border-radius: 10px;
-  background: var(--soft);
+  background: var(--surface-soft);
 }
 
 .sortable-task {
@@ -698,7 +705,7 @@ button:disabled {
   gap: 8px;
   padding: 10px;
   border-radius: 10px;
-  background: var(--background);
+  background: var(--surface-background);
   box-shadow: var(--surface-shadow);
 }
 
@@ -707,7 +714,7 @@ button:disabled {
 }
 
 .task[data-completed="true"] {
-  background: var(--done-background);
+  background: var(--surface-done);
 }
 
 .task[data-completed="true"] .task-copy {
@@ -729,7 +736,7 @@ button:disabled {
   display: flex;
   height: 100vh;
   flex-direction: column;
-  background: var(--background);
+  background: var(--surface-background);
   color: var(--text);
 }
 
@@ -758,7 +765,7 @@ button:disabled {
   padding: 0;
   border: 0;
   border-radius: 5px;
-  background: var(--hover);
+  background: var(--surface-hover);
   color: var(--text);
 }
 
@@ -808,7 +815,7 @@ button:disabled {
 .task-markdown pre {
   padding: 8px;
   border-radius: 6px;
-  background: var(--hover);
+  background: var(--surface-hover);
 }
 
 .markdown-link {
@@ -829,7 +836,7 @@ button:disabled {
   margin-top: 5px;
   padding: 4px 6px;
   border-radius: 5px;
-  background: var(--soft);
+  background: var(--surface-soft);
   color: var(--muted);
   font-size: 12px;
 }
@@ -892,7 +899,7 @@ button:disabled {
   min-width: 118px;
   padding: 4px;
   border-radius: 8px;
-  background: var(--background);
+  background: var(--surface-background);
   box-shadow: var(--popover-shadow);
 }
 
@@ -908,7 +915,7 @@ button:disabled {
 
 .task-menu button:is(:hover, :focus-visible) {
   outline: none;
-  background: var(--hover);
+  background: var(--surface-hover);
 }
 
 .task-menu button[role="menuitemradio"] {
@@ -935,7 +942,7 @@ button:disabled {
   padding: 5px 6px;
   border: 1px solid var(--border);
   border-radius: 5px;
-  background: var(--background);
+  background: var(--surface-background);
   color: var(--text);
   font: inherit;
   resize: vertical;
@@ -952,12 +959,12 @@ button:disabled {
   padding: 3px 7px;
   border: 0;
   border-radius: 5px;
-  background: var(--hover);
+  background: var(--surface-hover);
   color: var(--text);
 }
 
 .task-editor-actions button.task-editor-save {
-  background: var(--button-background);
+  background: var(--surface-button);
   color: var(--button-text);
 }
 

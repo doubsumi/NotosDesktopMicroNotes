@@ -24,6 +24,38 @@
   --popover-shadow: 0 4px 18px #0002, 0 0 0 1px #0001;
   --surface-shadow:
     0 1px 3px #0000000b, 0 2px 10px #0000000a, 0 0 0 1px #0000000a;
+  --background-opacity: 0;
+  --surface-opacity: calc(100% - var(--background-opacity) * 65%);
+  --surface-background: color-mix(
+    in srgb,
+    var(--background) var(--surface-opacity),
+    transparent
+  );
+  --surface-soft: color-mix(
+    in srgb,
+    var(--soft) var(--surface-opacity),
+    transparent
+  );
+  --surface-hover: color-mix(
+    in srgb,
+    var(--hover) var(--surface-opacity),
+    transparent
+  );
+  --surface-done: color-mix(
+    in srgb,
+    var(--done-background) var(--surface-opacity),
+    transparent
+  );
+  --surface-button: color-mix(
+    in srgb,
+    var(--button-background) var(--surface-opacity),
+    transparent
+  );
+  --surface-button-hover: color-mix(
+    in srgb,
+    var(--button-hover) var(--surface-opacity),
+    transparent
+  );
 }
 
 :root[data-theme="night"] {

@@ -74,7 +74,7 @@ export function WindowBar({ active, onError }: WindowBarProps) {
             aria-label={t("最小化")}
             onClick={() => void operate(() => getCurrentWindow().minimize())}
           >
-            <Minus size={16} />
+            <Minus size={16} strokeWidth={2.5} />
           </TooltipButton>
           <TooltipButton
             type="button"

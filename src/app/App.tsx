@@ -32,6 +32,7 @@ export function App({
   chooseBackground,
   saveBackgroundOpacity,
   removeBackground,
+  setPreviewOpacity,
 }: ReturnType<typeof useTheme>) {
   const t = useText();
   const [snapshot, setSnapshot] = useState<TaskSnapshot | null>(null);
@@ -184,14 +185,6 @@ export function App({
 
   return (
     <div className="app-shell">
-      {background.imageUrl && (
-        <img
-          className="app-background"
-          src={background.imageUrl}
-          alt=""
-          style={{ opacity: background.opacity }}
-        />
-      )}
       <WindowBar active={views?.today.length ?? null} onError={setFeedback} />
       <main
         className="workspace"
@@ -321,12 +314,16 @@ export function App({
       </footer>
       {settingsOpen && (
         <SettingsPanel
-          onClose={() => setSettingsOpen(false)}
+          onClose={() => {
+            setPreviewOpacity(null);
+            setSettingsOpen(false);
+          }}
           language={language}
           onLanguageChange={changeLanguage}
           background={background}
           onChooseBackground={chooseBackground}
           onBackgroundOpacityChange={saveBackgroundOpacity}
+          onPreviewOpacity={setPreviewOpacity}
           onRemoveBackground={removeBackground}
         />
       )}

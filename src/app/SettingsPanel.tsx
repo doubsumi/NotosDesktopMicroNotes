@@ -13,6 +13,7 @@ export function SettingsPanel({
   background,
   onChooseBackground,
   onBackgroundOpacityChange,
+  onPreviewOpacity,
   onRemoveBackground,
 }: {
   onClose: () => void;
@@ -21,6 +22,7 @@ export function SettingsPanel({
   background: BackgroundSettings;
   onChooseBackground: (file: File) => Promise<void>;
   onBackgroundOpacityChange: (opacity: number) => Promise<void>;
+  onPreviewOpacity: (opacity: number) => void;
   onRemoveBackground: () => Promise<void>;
 }) {
   const t = useText();
@@ -166,15 +168,16 @@ export function SettingsPanel({
                 step="0.05"
                 value={opacity}
                 disabled={backgroundBusy}
-                onChange={(event) =>
-                  setOpacity(Number(event.currentTarget.value))
-                }
+                onChange={(event) => {
+                  const value = Number(event.currentTarget.value);
+                  setOpacity(value);
+                  onPreviewOpacity(value);
+                }}
               />
             </label>
             <img
               className="background-preview"
               src={background.imageUrl}
-              style={{ opacity }}
               alt=""
             />
             <div className="background-actions">

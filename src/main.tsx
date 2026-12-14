@@ -17,6 +17,13 @@ function Application() {
   const theme = useTheme();
   return (
     <LanguageContext.Provider value={theme.language}>
+      {theme.background.imageUrl && (
+        <img
+          className="app-background"
+          src={theme.background.imageUrl}
+          alt=""
+        />
+      )}
       {taskId ? (
         <TaskDetails taskId={taskId} />
       ) : search.has("compose") ? (

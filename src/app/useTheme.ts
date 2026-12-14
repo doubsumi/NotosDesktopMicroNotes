@@ -18,6 +18,7 @@ export function useTheme() {
     opacity: 1,
   });
   const [pending, setPending] = useState(true);
+  const [previewOpacity, setPreviewOpacity] = useState<number | null>(null);
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -28,6 +29,13 @@ export function useTheme() {
     document.title =
       language === "en" ? "NotosDesktopMicroNotes" : "南风备忘录";
   }, [language]);
+
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty(
+      "--background-opacity",
+      String(background.imageUrl ? (previewOpacity ?? background.opacity) : 0),
+    );
+  }, [background.imageUrl, background.opacity, previewOpacity]);
 
   useEffect(() => {
     const url = background.imageUrl;
@@ -130,5 +138,6 @@ export function useTheme() {
     chooseBackground,
     saveBackgroundOpacity,
     removeBackground,
+    setPreviewOpacity,
   };
 }
