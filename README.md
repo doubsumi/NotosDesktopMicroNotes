@@ -1,6 +1,6 @@
 # NotosDesktopMicroNotes
 
-面向 Windows 和 Linux 的本地桌面任务便签。当前版本为 `0.2.4`，已建立 Tauri 2、Rust、React 和 TypeScript 的桌面工程。
+面向 Windows 和 Linux 的本地桌面任务便签。当前版本为 `0.2.5`，已建立 Tauri 2、Rust、React 和 TypeScript 的桌面工程。
 
 ## 开发环境
 
