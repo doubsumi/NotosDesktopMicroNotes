@@ -47,7 +47,13 @@ function readImage(id: number, file: File): Promise<TaskImage> {
   });
 }
 
-export function Composer() {
+export function Composer({
+  inline = false,
+  defaultCategory = "other",
+}: {
+  inline?: boolean;
+  defaultCategory?: TaskCategory;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView | null>(null);
   const titleInput = useRef<HTMLInputElement>(null);
@@ -59,8 +65,12 @@ export function Composer() {
   const [title, setTitle] = useState("");
   const [imageError, setImageError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [category, setCategory] = useState<TaskCategory>("other");
+  const [category, setCategory] = useState<TaskCategory>(defaultCategory);
   const [categoryMenu, setCategoryMenu] = useState<MenuPosition | null>(null);
+
+  useEffect(() => {
+    setCategory(defaultCategory);
+  }, [defaultCategory]);
 
   const closeCategoryMenu = useCallback(() => {
     setCategoryMenu(null);
@@ -218,87 +228,96 @@ export function Composer() {
     };
   }, []);
 
-  return (
-    <TaskWindowFrame title="录入任务">
-      <section className="composer task-window-editor">
-        <div className="composer-category">
-          <button
-            type="button"
-            className="task-category"
-            ref={categoryTrigger}
-            aria-label={`录入任务分类，${category === "daily" ? "日常任务" : "其他任务"}`}
-            aria-haspopup="menu"
-            aria-expanded={categoryMenu !== null}
-            disabled={busy}
-            onClick={() =>
-              categoryMenu ? closeCategoryMenu() : openCategoryMenu()
-            }
-            onKeyDown={(event) => {
-              if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-              event.preventDefault();
-              openCategoryMenu();
-            }}
-          >
-            {category === "daily" ? "日常任务" : "其他任务"}
-            <ChevronDown size={13} aria-hidden="true" />
-          </button>
-          {categoryMenu && (
-            <TaskMenu
-              position={categoryMenu}
-              label="录入任务分类"
-              anchor={categoryTrigger.current ?? undefined}
-              onClose={closeCategoryMenu}
-              actions={categoryOptions.map(({ value, label }) => ({
-                label,
-                selected: category === value,
-                run: () => setCategory(value),
-              }))}
-            />
-          )}
-        </div>
-        <form
-          onSubmit={(event) => {
+  const composerContent = (
+    <>
+      <div className="composer-category">
+        <button
+          type="button"
+          className="task-category"
+          ref={categoryTrigger}
+          aria-label={`录入任务分类，${category === "daily" ? "日常任务" : "其他任务"}`}
+          aria-haspopup="menu"
+          aria-expanded={categoryMenu !== null}
+          disabled={busy}
+          onClick={() =>
+            categoryMenu ? closeCategoryMenu() : openCategoryMenu()
+          }
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
             event.preventDefault();
-            void submit();
+            openCategoryMenu();
           }}
         >
-          <input
-            className="composer-title"
-            ref={titleInput}
-            placeholder="标题"
-            aria-label="标题"
-            required
-            maxLength={120}
-            value={title}
-            readOnly={busy}
-            onChange={(event) => setTitle(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" || event.nativeEvent.isComposing)
-                return;
-              event.preventDefault();
-              if (event.ctrlKey) void submit();
-              else editor.current?.focus();
-            }}
+          {category === "daily" ? "日常任务" : "其他任务"}
+          <ChevronDown size={13} aria-hidden="true" />
+        </button>
+        {categoryMenu && (
+          <TaskMenu
+            position={categoryMenu}
+            label="录入任务分类"
+            anchor={categoryTrigger.current ?? undefined}
+            onClose={closeCategoryMenu}
+            actions={categoryOptions.map(({ value, label }) => ({
+              label,
+              selected: category === value,
+              run: () => setCategory(value),
+            }))}
           />
-          <div className="editor" ref={host} />
-          {imageError && (
-            <p role="alert" className="composer-error">
-              {imageError}
-            </p>
-          )}
-          <button
-            className="submit"
-            type="submit"
-            disabled={!title.trim() || busy}
-            aria-keyshortcuts="Control+Enter"
-          >
-            <span>{busy ? "正在添加…" : "添加任务"}</span>
-            <span className="submit-shortcut" aria-hidden="true">
-              <kbd>Ctrl ↵</kbd>
-              <ArrowRight size={15} />
-            </span>
-          </button>
-        </form>
+        )}
+      </div>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <input
+          className="composer-title"
+          ref={titleInput}
+          placeholder="标题"
+          aria-label="标题"
+          required
+          maxLength={120}
+          value={title}
+          readOnly={busy}
+          onChange={(event) => setTitle(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            if (event.ctrlKey) void submit();
+            else editor.current?.focus();
+          }}
+        />
+        <div className="editor" ref={host} />
+        {imageError && (
+          <p role="alert" className="composer-error">
+            {imageError}
+          </p>
+        )}
+        <button
+          className="submit"
+          type="submit"
+          disabled={!title.trim() || busy}
+          aria-keyshortcuts="Control+Enter"
+        >
+          <span>{busy ? "正在添加…" : "添加任务"}</span>
+          <span className="submit-shortcut" aria-hidden="true">
+            <kbd>Ctrl ↵</kbd>
+            <ArrowRight size={15} />
+          </span>
+        </button>
+      </form>
+    </>
+  );
+
+  return inline ? (
+    <section className="composer task-window-editor inline-composer">
+      {composerContent}
+    </section>
+  ) : (
+    <TaskWindowFrame title="录入任务">
+      <section className="composer task-window-editor">
+        {composerContent}
       </section>
     </TaskWindowFrame>
   );

@@ -243,7 +243,9 @@ export function TaskList({
                 <li key={day} className="history-card task-group">
                   <details>
                     <summary>
-                      <time dateTime={day}>{day}</time>
+                      <time dateTime={day}>
+                        {day.replaceAll("-", "/")}日常任务
+                      </time>
                       <span>{tasks.length} 项</span>
                     </summary>
                     <ul className="task-list">{renderGroups(tasks, day)}</ul>

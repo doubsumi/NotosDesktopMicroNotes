@@ -17,6 +17,7 @@ import type { EditKind } from "../features/tasks/TaskCard";
 import { TaskList } from "../features/tasks/TaskList";
 import { taskViews, type TaskPane } from "../features/tasks/taskViews";
 import { WindowBar } from "./WindowBar";
+import { Composer } from "../features/composer/Composer";
 import { SettingsPanel } from "./SettingsPanel";
 import type { useTheme } from "./useTheme";
 
@@ -31,6 +32,7 @@ export function App({
   const [pending, setPending] = useState<Set<string>>(() => new Set());
   const [feedback, setFeedback] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [wide, setWide] = useState(() => window.innerWidth >= 680);
   const [departing, setDeparting] = useState<Map<string, Task>>(new Map());
   const loadSequence = useRef(0);
   const busyIds = useRef(new Set<string>());
@@ -46,6 +48,12 @@ export function App({
     } catch {
       if (request === loadSequence.current) setLoadFailed(true);
     }
+  }, []);
+
+  useEffect(() => {
+    const onResize = () => setWide(window.innerWidth >= 680);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
   }, []);
 
   useEffect(() => {
@@ -160,15 +168,22 @@ export function App({
       <WindowBar active={views?.today.length ?? null} onError={setFeedback} />
       <main className="workspace">
         <aside className="quick-entry">
-          <TooltipButton
-            type="button"
-            className="quick-entry-trigger"
-            tooltip="录入任务"
-            aria-label="录入任务"
-            onClick={() => showTaskWindow()}
-          >
-            <Plus size={17} aria-hidden="true" />
-          </TooltipButton>
+          {wide ? (
+            <Composer
+              defaultCategory={pane === "daily" ? "daily" : "other"}
+              inline
+            />
+          ) : (
+            <TooltipButton
+              type="button"
+              className="quick-entry-trigger"
+              tooltip="录入任务"
+              aria-label="录入任务"
+              onClick={() => showTaskWindow()}
+            >
+              <Plus size={17} aria-hidden="true" />
+            </TooltipButton>
+          )}
         </aside>
         <TaskList
           views={views}

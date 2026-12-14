@@ -148,6 +148,16 @@ button:disabled {
   white-space: nowrap;
 }
 
+.inline-composer {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+}
+
+.inline-composer .composer-category {
+  margin-bottom: 5px;
+}
+
 .quick-entry-trigger:hover {
   background: var(--hover);
 }

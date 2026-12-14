@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
 use uuid::Uuid;
 
 #[tauri::command]
@@ -28,7 +28,10 @@ pub(crate) async fn open_task_window(
         return window.set_focus().map_err(|_| "window_error");
     }
 
-    WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(PathBuf::from(route)))
+    let parent_monitor = app
+        .get_webview_window("main")
+        .and_then(|window| window.current_monitor().ok().flatten());
+    let child = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(PathBuf::from(route)))
         .title(title)
         .inner_size(560.0, 440.0)
         .min_inner_size(360.0, 270.0)
@@ -37,6 +40,17 @@ pub(crate) async fn open_task_window(
         .decorations(false)
         .disable_drag_drop_handler()
         .build()
-        .map(|_| ())
-        .map_err(|_| "window_error")
+        .map_err(|_| "window_error")?;
+
+    if let Some(monitor) = parent_monitor {
+        if let Ok(size) = child.outer_size() {
+            let area = monitor.work_area();
+            let x = area.position.x + (area.size.width.saturating_sub(size.width) / 2) as i32;
+            let y = area.position.y + (area.size.height.saturating_sub(size.height) / 2) as i32;
+            child
+                .set_position(PhysicalPosition::new(x, y))
+                .map_err(|_| "window_error")?;
+        }
+    }
+    Ok(())
 }
