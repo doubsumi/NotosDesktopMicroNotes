@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
 import { syntaxHighlighting } from "@codemirror/language";
@@ -68,7 +74,7 @@ export function Composer({
   const [category, setCategory] = useState<TaskCategory>(defaultCategory);
   const [categoryMenu, setCategoryMenu] = useState<MenuPosition | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setCategory(defaultCategory);
   }, [defaultCategory]);
 

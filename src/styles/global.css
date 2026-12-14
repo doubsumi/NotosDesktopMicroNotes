@@ -132,6 +132,21 @@ button:disabled {
   padding: 8px 12px 0;
 }
 
+@media (min-width: 680px) {
+  .workspace {
+    grid-template-columns: minmax(210px, 28vw) minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .inline-composer {
+    min-width: 0;
+  }
+
+  .inline-composer form {
+    min-height: 0;
+  }
+}
+
 .quick-entry-trigger {
   display: flex;
   width: 100%;
