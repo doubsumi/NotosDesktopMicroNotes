@@ -4,5 +4,5 @@ coverage/
 .toolchain/
 src-tauri/target/
 src-tauri/gen/
-docs/DesktopMicroNotes_设计与实现交接文档_v1.0.md
+docs/internal/
 pnpm-lock.yaml

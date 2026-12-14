@@ -1,6 +1,30 @@
 # NotosDesktopMicroNotes
 
-面向 Windows 和 Linux 的本地桌面任务便签。当前版本为 `0.2.5`，已建立 Tauri 2、Rust、React 和 TypeScript 的桌面工程。
+[![Desktop checks](https://github.com/doubsumi/NotosDesktopMicroNotes/actions/workflows/ci.yml/badge.svg)](https://github.com/doubsumi/NotosDesktopMicroNotes/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+面向 Windows 和 Linux 的本地桌面任务便签。窗口常驻桌面一角，用最短的路径记录待办，所有数据保存在本机 SQLite 数据库中，不依赖账号与云服务。
+
+当前版本 `0.2.5`，基于 Tauri 2、Rust、React 和 TypeScript。
+
+## 功能特性
+
+- **今日任务**：默认面板汇集日常待办与未完成的其他任务，可跨分类自由排序。
+- **Markdown 录入**：居中编辑窗口支持 CodeMirror 高亮，`Ctrl+Enter` 保存，标题必填、正文可选。
+- **图片附件**：支持拖入文件或粘贴剪贴板图片，附件随任务保存在本地数据库。
+- **日常任务**：按系统本地日期刷新，可临时跳过当天或停用整个任务，保留历史完成记录。
+- **任务层级**：主任务下可挂一级子任务，子任务拥有独立的完成状态与排序。
+- **桌面优先**：置顶小窗、自定义标题栏、浅色/深色与背景外观设置、中英双语界面。
+- **完全本地**：任务、偏好设置与附件均存于用户数据目录中的 SQLite 文件。
+
+## 下载与安装
+
+已构建的安装包发布在 [Releases](https://github.com/doubsumi/NotosDesktopMicroNotes/releases) 页面。
+
+- Windows x64：下载 `.exe`（NSIS 安装包）后直接运行。
+- Linux x64：下载 `.deb` 或 `.AppImage`；AppImage 添加执行权限后可直接运行。
+
+> 未签名的个人构建可能触发系统安全提示，请自行确认来源后再安装。
 
 ## 开发环境
 
@@ -45,10 +69,25 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 
 [GitHub Actions 配置](.github/workflows/ci.yml)覆盖 Windows 和 Ubuntu 编译。推送版本标签时构建并保存对应平台的安装包。
 
-## 开发进度
+## 使用说明
 
 打开应用后，今日任务会汇集日常待办与未完成的其他任务。点击「录入任务」打开居中的 Markdown 编辑窗口，默认选择「其他任务」。填写标题和可选正文，点击「添加任务」或按 `Ctrl+Enter` 保存。可将图片文件拖入正文，或直接粘贴剪贴板图片。右键选择「查看任务内容」打开居中的阅览窗口。任务内容与状态保存在本机 SQLite 数据库中。
 
-[实现记录](docs/implementation-notes.md)说明当前范围和验证环境。[设计与实现交接文档](docs/DesktopMicroNotes_设计与实现交接文档_v1.0.md)保留产品需求及 MVP 里程碑。
+[实现记录](docs/implementation-notes.md)说明当前范围和验证环境，各里程碑的能力边界与关键取舍记录在其中。
+
+## 项目结构
+
+```text
+src/                React 前端：窗口、任务、编辑器与应用设置
+src-tauri/          Tauri 后端：窗口管理、SQLite 迁移与任务命令
+scripts/            开发与构建脚本
+.github/workflows/  Windows / Ubuntu 持续集成
+```
+
+## 贡献
+
+欢迎提交 Issue 反馈问题或讨论需求。提交代码前请先运行上文的静态检查与测试命令，并保持 `pnpm format:check` 通过。
+
+## 许可证
 
 项目采用 [MIT 许可证](LICENSE)。
