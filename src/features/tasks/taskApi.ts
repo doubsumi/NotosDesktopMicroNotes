@@ -68,8 +68,8 @@ export function moveTask(
   return invoke<void>("move_task", { id, targetId, after, today });
 }
 
-export function openTaskWindow(taskId?: string) {
-  return invoke<void>("open_task_window", { taskId });
+export function openTaskWindow(taskId?: string, category?: TaskCategory) {
+  return invoke<void>("open_task_window", { taskId, category });
 }
 
 export function createSubtask(parentId: string, title: string) {

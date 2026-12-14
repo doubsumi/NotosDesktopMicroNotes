@@ -158,7 +158,10 @@ export function App({
   }
 
   function showTaskWindow(taskId?: string) {
-    void openTaskWindow(taskId).catch(() => setFeedback("无法打开任务窗口。"));
+    const category = pane === "daily" ? "daily" : "other";
+    void openTaskWindow(taskId, taskId ? undefined : category).catch(() =>
+      setFeedback("无法打开任务窗口。"),
+    );
   }
 
   const themeLabel = theme === "night" ? "切换到白昼模式" : "切换到黑夜模式";

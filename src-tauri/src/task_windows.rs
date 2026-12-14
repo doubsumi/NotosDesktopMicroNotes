@@ -7,6 +7,7 @@ use uuid::Uuid;
 pub(crate) async fn open_task_window(
     app: AppHandle,
     task_id: Option<String>,
+    category: Option<String>,
 ) -> Result<(), &'static str> {
     let (label, route, title) = if let Some(id) = task_id {
         let id = Uuid::parse_str(&id).map_err(|_| "invalid_task_id")?;
@@ -18,7 +19,14 @@ pub(crate) async fn open_task_window(
     } else {
         (
             "task-editor".to_owned(),
-            "index.html?compose".to_owned(),
+            format!(
+                "index.html?compose&category={}",
+                if category.as_deref() == Some("daily") {
+                    "daily"
+                } else {
+                    "other"
+                }
+            ),
             "录入任务",
         )
     };

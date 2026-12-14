@@ -10,11 +10,13 @@ const root = document.getElementById("root");
 if (!root) throw new Error("Missing React mount point");
 const search = new URLSearchParams(window.location.search);
 const taskId = search.get("task");
+const composeCategory = search.get("category") === "daily" ? "daily" : "other";
 
 function Application() {
   const theme = useTheme();
   if (taskId) return <TaskDetails taskId={taskId} />;
-  if (search.has("compose")) return <Composer />;
+  if (search.has("compose"))
+    return <Composer defaultCategory={composeCategory} />;
   return <App {...theme} />;
 }
 
