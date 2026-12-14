@@ -103,35 +103,44 @@ pub(crate) fn migrate(connection: &mut Connection) -> Result<(), &'static str> {
         database(connection.pragma_query_value(None, "user_version", |row| row.get(0)))
     }
 
-    if version(connection)? == CURRENT_VERSION {
-        return Ok(());
-    }
-
     let transaction =
         database(connection.transaction_with_behavior(TransactionBehavior::Immediate))?;
     let version = version(&transaction)?;
     if !(0..=CURRENT_VERSION).contains(&version) {
         return Err("database_version_unsupported");
     }
-    if version == 0 {
+    let has_column = |name: &str| -> Result<bool, &'static str> {
+        let mut statement = database(transaction.prepare("PRAGMA table_info(tasks)"))?;
+        let rows = database(statement.query_map([], |row| row.get::<_, String>(1)))?;
+        Ok(database(rows.collect::<rusqlite::Result<Vec<_>>>())?
+            .iter()
+            .any(|column| column == name))
+    };
+
+    if version == 0 && !has_column("content_md")? {
         database(transaction.execute_batch(include_str!("../migrations/001_tasks.sql")))?;
     }
-    if version < 2 {
+    if !has_column("parent_id")? {
         database(transaction.execute_batch(include_str!("../migrations/002_subtasks.sql")))?;
     }
-    if version < 3 {
+    if !has_column("category")? {
         database(transaction.execute_batch(include_str!("../migrations/003_task_schedule.sql")))?;
     }
-    if version < 4 {
+    if !has_column("title")? {
         database(transaction.execute_batch(include_str!("../migrations/004_task_content.sql")))?;
     }
-    if version < 5 {
+    if !has_column("today_order")? {
         database(transaction.execute_batch(include_str!("../migrations/005_today_order.sql")))?;
     }
-    if version < CURRENT_VERSION {
+    let has_preferences = database(transaction.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'preferences')",
+        [],
+        |row| row.get::<_, bool>(0),
+    ))?;
+    if !has_preferences {
         database(transaction.execute_batch(include_str!("../migrations/006_preferences.sql")))?;
-        database(transaction.pragma_update(None, "user_version", CURRENT_VERSION))?;
     }
+    database(transaction.pragma_update(None, "user_version", CURRENT_VERSION))?;
     database(transaction.commit())
 }
 
@@ -405,6 +414,43 @@ mod tests {
         assert_eq!(
             update_note(&connection, &first.id, "  ".into()),
             Ok(String::new())
+        );
+    }
+
+    #[test]
+    fn repairs_a_database_with_a_new_version_but_missing_columns() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE tasks (
+                    id TEXT PRIMARY KEY,
+                    content_md TEXT NOT NULL,
+                    note_md TEXT NOT NULL DEFAULT '',
+                    is_completed INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    completed_at TEXT,
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    deleted_at TEXT
+                );
+                PRAGMA user_version = 6;",
+            )
+            .unwrap();
+        migrate(&mut connection).unwrap();
+        let columns: Vec<String> = connection
+            .prepare("PRAGMA table_info(tasks)")
+            .unwrap()
+            .query_map([], |row| row.get(1))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert!(columns.iter().any(|column| column == "title"));
+        assert!(columns.iter().any(|column| column == "today_order"));
+        assert_eq!(
+            connection
+                .pragma_query_value(None, "user_version", |row| row.get::<_, i32>(0))
+                .unwrap(),
+            6
         );
     }
 }
