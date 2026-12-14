@@ -1,9 +1,12 @@
 import { useText } from "./i18n";
 import { invoke } from "@tauri-apps/api/core";
-import { X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { openWebLink } from "../features/tasks/taskApi";
 import { TooltipButton } from "./TooltipButton";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { TaskMenu, type MenuPosition } from "../features/tasks/TaskMenu";
+import { version } from "../../package.json";
 import type { BackgroundSettings, Language } from "./useTheme";
 
 export function SettingsPanel({
@@ -27,11 +30,29 @@ export function SettingsPanel({
 }) {
   const t = useText();
   const dialog = useRef<HTMLDialogElement>(null);
+  const languageButton = useRef<HTMLButtonElement>(null);
+  const [menuPosition, setMenuPosition] = useState<MenuPosition | null>(null);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [backgroundBusy, setBackgroundBusy] = useState(false);
   const [opacity, setOpacity] = useState(background.opacity);
+
+  const closeLanguageMenu = useCallback(() => {
+    setMenuPosition(null);
+    if (
+      dialog.current?.contains(document.activeElement) &&
+      document.activeElement?.closest('[role="menu"]')
+    ) {
+      languageButton.current?.focus({ preventScroll: true });
+    }
+  }, []);
+
+  function toggleLanguageMenu() {
+    const bounds = languageButton.current?.getBoundingClientRect();
+    if (menuPosition) closeLanguageMenu();
+    else if (bounds) setMenuPosition({ x: bounds.right, y: bounds.bottom + 5 });
+  }
 
   useEffect(() => {
     const panel = dialog.current;
@@ -102,127 +123,176 @@ export function SettingsPanel({
       className="settings-panel"
       aria-labelledby="settings-heading"
       onClose={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) dialog.current?.close();
+      }}
+      onCancel={(event) => {
+        if (menuPosition) {
+          event.preventDefault();
+          closeLanguageMenu();
+        }
+      }}
     >
-      <header>
-        <h2 id="settings-heading">{t("设置")}</h2>
-        <TooltipButton
-          type="button"
-          className="utility-button"
-          aria-label={t("关闭设置")}
-          tooltip={t("关闭设置")}
-          onClick={() => dialog.current?.close()}
-        >
-          <X size={16} aria-hidden="true" />
-        </TooltipButton>
-      </header>
-      <label className="settings-row">
-        <span>{t("开机自启动")}</span>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={enabled === true}
-          disabled={enabled === null || busy}
-          onChange={() => void toggle()}
-        />
-      </label>
-      <label className="settings-row">
-        <span>{t("界面语言")}</span>
-        <select
-          className="settings-select"
-          value={language}
-          onChange={(event) =>
-            void onLanguageChange(
-              event.currentTarget.value === "en" ? "en" : "zh",
-            ).catch(() => setError(t("无法保存界面语言。")))
-          }
-        >
-          <option value="zh">中文</option>
-          <option value="en">English</option>
-        </select>
-      </label>
-      <section
-        className="settings-row settings-column"
-        aria-label={t("背景图")}
-      >
-        <label className="settings-select settings-file">
-          {t("选择图片")}
+      <div className="settings-scroll">
+        <header>
+          <h2 id="settings-heading">{t("设置")}</h2>
+          <TooltipButton
+            type="button"
+            className="utility-button"
+            aria-label={t("关闭设置")}
+            tooltip={t("关闭设置")}
+            onClick={() => dialog.current?.close()}
+          >
+            <X size={16} aria-hidden="true" />
+          </TooltipButton>
+        </header>
+        <label className="settings-row">
+          <span>{t("开机自启动")}</span>
           <input
-            type="file"
-            aria-label={t("背景图")}
-            accept="image/png,image/jpeg,image/gif,image/webp"
-            disabled={backgroundBusy}
-            onChange={(event) => {
-              void chooseBackground(event.currentTarget.files?.[0]);
-              event.currentTarget.value = "";
-            }}
+            type="checkbox"
+            role="switch"
+            checked={enabled === true}
+            disabled={enabled === null || busy}
+            onChange={() => void toggle()}
           />
         </label>
-        {background.imageUrl && (
-          <>
-            <label className="settings-range-label">
-              {t("透明度")} {Math.round(opacity * 100)}%
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.05"
-                value={opacity}
-                disabled={backgroundBusy}
-                onChange={(event) => {
-                  const value = Number(event.currentTarget.value);
-                  setOpacity(value);
-                  onPreviewOpacity(value);
-                }}
-              />
-            </label>
-            <img
-              className="background-preview"
-              src={background.imageUrl}
-              alt=""
-            />
-            <div className="background-actions">
-              <button
-                className="settings-select"
-                type="button"
-                disabled={backgroundBusy}
-                onClick={() => void saveAppearance(onRemoveBackground)}
-              >
-                {t("移除背景图")}
-              </button>
-              <button
-                className="settings-select"
-                type="button"
-                disabled={backgroundBusy || opacity === background.opacity}
-                onClick={() =>
-                  void saveAppearance(() => onBackgroundOpacityChange(opacity))
-                }
-              >
-                {t("应用")}
-              </button>
-            </div>
-          </>
-        )}
-      </section>
-      {error && (
-        <p className="composer-error" role="alert">
-          {error}
-        </p>
-      )}
-      <footer className="settings-about" aria-labelledby="about-heading">
-        <h3 id="about-heading">{t("关于")}</h3>
-        <span>南黎之风</span>
-        <button
-          type="button"
-          className="markdown-link"
-          onClick={() =>
-            void openWebLink("https://notos.space").catch(() =>
-              setError(t("无法打开链接。")),
-            )
-          }
+        <div className="settings-row">
+          <span id="settings-language-label">{t("界面语言")}</span>
+          <button
+            ref={languageButton}
+            type="button"
+            className="settings-select settings-language"
+            aria-labelledby="settings-language-label settings-language-value"
+            aria-haspopup="menu"
+            aria-expanded={menuPosition !== null}
+            onClick={toggleLanguageMenu}
+            onKeyDown={(event) => {
+              if (
+                !menuPosition &&
+                (event.key === "ArrowDown" || event.key === "ArrowUp")
+              ) {
+                event.preventDefault();
+                toggleLanguageMenu();
+              }
+            }}
+          >
+            <span id="settings-language-value">
+              {language === "zh" ? "中文" : "English"}
+            </span>
+            <ChevronDown size={13} aria-hidden="true" />
+          </button>
+        </div>
+        {menuPosition &&
+          dialog.current &&
+          createPortal(
+            <TaskMenu
+              position={menuPosition}
+              anchor={languageButton.current ?? undefined}
+              label={t("界面语言")}
+              onClose={closeLanguageMenu}
+              actions={(["zh", "en"] as const).map((value) => ({
+                label: value === "zh" ? "中文" : "English",
+                selected: value === language,
+                run: () => {
+                  if (value === language) return;
+                  setError("");
+                  void onLanguageChange(value).catch(() =>
+                    setError(t("无法保存界面语言。")),
+                  );
+                },
+              }))}
+            />,
+            dialog.current,
+          )}
+        <section
+          className="settings-row settings-column"
+          aria-label={t("背景图")}
         >
-          https://notos.space
-        </button>
-      </footer>
+          <label className="settings-select settings-file">
+            {t("选择图片")}
+            <input
+              type="file"
+              aria-label={t("背景图")}
+              accept="image/png,image/jpeg,image/gif,image/webp"
+              disabled={backgroundBusy}
+              onChange={(event) => {
+                void chooseBackground(event.currentTarget.files?.[0]);
+                event.currentTarget.value = "";
+              }}
+            />
+          </label>
+          {background.imageUrl && (
+            <>
+              <label className="settings-range-label">
+                {t("透明度")} {Math.round(opacity * 100)}%
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={opacity}
+                  disabled={backgroundBusy}
+                  onChange={(event) => {
+                    const value = Number(event.currentTarget.value);
+                    setOpacity(value);
+                    onPreviewOpacity(value);
+                  }}
+                />
+              </label>
+              <img
+                className="background-preview"
+                src={background.imageUrl}
+                alt=""
+              />
+              <div className="background-actions">
+                <button
+                  className="settings-select"
+                  type="button"
+                  disabled={backgroundBusy}
+                  onClick={() => void saveAppearance(onRemoveBackground)}
+                >
+                  {t("移除背景图")}
+                </button>
+                <button
+                  className="settings-select"
+                  type="button"
+                  disabled={backgroundBusy || opacity === background.opacity}
+                  onClick={() =>
+                    void saveAppearance(() =>
+                      onBackgroundOpacityChange(opacity),
+                    )
+                  }
+                >
+                  {t("应用")}
+                </button>
+              </div>
+            </>
+          )}
+        </section>
+        {error && (
+          <p className="composer-error" role="alert">
+            {error}
+          </p>
+        )}
+        <footer className="settings-about" aria-labelledby="about-heading">
+          <h3 id="about-heading">{t("关于")}</h3>
+          <span>{t("作者")}：南黎之风</span>
+          <button
+            type="button"
+            className="markdown-link"
+            onClick={() =>
+              void openWebLink("https://notos.space").catch(() =>
+                setError(t("无法打开链接。")),
+              )
+            }
+          >
+            https://notos.space
+          </button>
+          <span>
+            {t("版本号")}：v{version}
+          </span>
+        </footer>
+      </div>
     </dialog>
   );
 }

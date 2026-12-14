@@ -242,16 +242,35 @@ button:disabled {
 
 .settings-panel {
   width: min(270px, calc(100vw - 30px));
-  padding: 13px;
+  padding: 0;
   border: 0;
   border-radius: 10px;
   background: var(--surface-background);
   color: var(--text);
   box-shadow: var(--popover-shadow);
-  max-height: calc(100vh - 30px);
+  overflow: visible;
+}
+
+.settings-scroll {
+  max-height: calc(100vh - 32px);
+  padding: 13px;
+  border-radius: inherit;
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+}
+
+.settings-language {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: start;
+}
+
+.settings-language:hover,
+.settings-language[aria-expanded="true"] {
+  background: var(--surface-hover);
 }
 
 .settings-about {
@@ -697,17 +716,17 @@ button:disabled {
 }
 
 @supports selector(::-webkit-scrollbar) {
-  .settings-panel {
+  .settings-scroll {
     scrollbar-width: auto;
     scrollbar-color: auto;
   }
-  .settings-panel::-webkit-scrollbar {
+  .settings-scroll::-webkit-scrollbar {
     width: 8px;
   }
-  .settings-panel::-webkit-scrollbar-track {
+  .settings-scroll::-webkit-scrollbar-track {
     background: var(--scroll-track);
   }
-  .settings-panel::-webkit-scrollbar-thumb {
+  .settings-scroll::-webkit-scrollbar-thumb {
     border: 2px solid var(--scroll-track);
     border-radius: 10px;
     background: var(--scroll-thumb);

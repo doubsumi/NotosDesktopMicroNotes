@@ -33,6 +33,7 @@ describe("desktop configuration", () => {
       "core:event:allow-unlisten",
       "core:window:allow-close",
       "core:window:allow-internal-toggle-maximize",
+      "core:window:allow-is-maximized",
       "core:window:allow-minimize",
       "core:window:allow-set-always-on-top",
       "core:window:allow-start-dragging",

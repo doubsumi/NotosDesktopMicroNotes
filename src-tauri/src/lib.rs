@@ -8,6 +8,20 @@ use tauri::Manager;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_autostart::Builder::new().build())
+        .on_window_event(|window, event| {
+            let main_closed = matches!(event, tauri::WindowEvent::Destroyed);
+            if window.label() == "main"
+                && (main_closed || matches!(event, tauri::WindowEvent::Focused(true)))
+            {
+                for (label, popup) in window.webview_windows() {
+                    if label == "task-editor" && !main_closed {
+                        let _ = popup.hide();
+                    } else if label == "task-editor" || label.starts_with("task-reader-") {
+                        let _ = popup.close();
+                    }
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             tasks::schedule::list_tasks,
             tasks::create_task,

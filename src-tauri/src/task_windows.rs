@@ -32,6 +32,7 @@ pub(crate) async fn open_task_window(
     };
 
     if let Some(window) = app.get_webview_window(&label) {
+        window.show().map_err(|_| "window_error")?;
         window.unminimize().map_err(|_| "window_error")?;
         return window.set_focus().map_err(|_| "window_error");
     }

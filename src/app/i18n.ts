@@ -8,7 +8,8 @@ const messages = {
   取消窗口置顶: "Unpin window",
   窗口置顶: "Pin window",
   最小化: "Minimize",
-  最大化或还原: "Maximize or restore",
+  最大化: "Maximize",
+  还原: "Restore",
   关闭: "Close",
   关闭窗口: "Close window",
   "标题限单行 120 字。": "Use a single-line title of up to 120 characters.",
@@ -95,6 +96,8 @@ const messages = {
     "Use PNG, JPEG, GIF or WebP, up to 15 MB.",
   调整录入面板宽度: "Resize the task entry panel",
   关于: "About",
+  作者: "Author",
+  版本号: "Version",
 } as const;
 
 export const LanguageContext = createContext<Language>("zh");

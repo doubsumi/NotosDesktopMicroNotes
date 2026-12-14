@@ -1,8 +1,8 @@
 import { useText, useLanguage } from "./i18n";
 import { TooltipButton } from "./TooltipButton";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Minus, Pin, PinOff, Square, X } from "lucide-react";
-import { useState } from "react";
+import { Copy, Minus, Pin, PinOff, Square, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import appIcon from "../../src-tauri/icons/32x32.png?no-inline";
 
 const edges = [
@@ -26,6 +26,29 @@ export function WindowBar({ active, onError }: WindowBarProps) {
   const english = useLanguage() === "en";
   const [pinned, setPinned] = useState(true);
   const [changingPin, setChangingPin] = useState(false);
+  const [maximized, setMaximized] = useState(false);
+  const maximizeLabel = maximized ? t("还原") : t("最大化");
+
+  useEffect(() => {
+    const window = getCurrentWindow();
+    let disposed = false;
+    let request = 0;
+    function sync() {
+      const current = ++request;
+      void window
+        .isMaximized()
+        .then((value) => {
+          if (!disposed && current === request) setMaximized(value);
+        })
+        .catch(() => {});
+    }
+    const subscription = window.onResized(sync);
+    void subscription.then(sync, sync);
+    return () => {
+      disposed = true;
+      void subscription.then((unlisten) => unlisten()).catch(() => {});
+    };
+  }, []);
 
   async function operate(action: () => Promise<void>) {
     try {
@@ -78,13 +101,13 @@ export function WindowBar({ active, onError }: WindowBarProps) {
           </TooltipButton>
           <TooltipButton
             type="button"
-            tooltip={t("最大化或还原")}
-            aria-label={t("最大化或还原")}
+            tooltip={maximizeLabel}
+            aria-label={maximizeLabel}
             onClick={() =>
               void operate(() => getCurrentWindow().toggleMaximize())
             }
           >
-            <Square size={12} />
+            {maximized ? <Copy size={13} /> : <Square size={12} />}
           </TooltipButton>
           <TooltipButton
             type="button"
@@ -96,19 +119,20 @@ export function WindowBar({ active, onError }: WindowBarProps) {
           </TooltipButton>
         </div>
       </header>
-      {edges.map((edge) => (
-        <div
-          key={edge}
-          className="resize-zone"
-          data-edge={edge}
-          aria-hidden="true"
-          onMouseDown={(event) => {
-            if (event.button !== 0) return;
-            event.preventDefault();
-            void operate(() => getCurrentWindow().startResizeDragging(edge));
-          }}
-        />
-      ))}
+      {!maximized &&
+        edges.map((edge) => (
+          <div
+            key={edge}
+            className="resize-zone"
+            data-edge={edge}
+            aria-hidden="true"
+            onMouseDown={(event) => {
+              if (event.button !== 0) return;
+              event.preventDefault();
+              void operate(() => getCurrentWindow().startResizeDragging(edge));
+            }}
+          />
+        ))}
     </>
   );
 }
