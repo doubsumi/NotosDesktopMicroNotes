@@ -3,6 +3,8 @@
 [![Desktop checks](https://github.com/doubsumi/NotosDesktopMicroNotes/actions/workflows/ci.yml/badge.svg)](https://github.com/doubsumi/NotosDesktopMicroNotes/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+**简体中文** | [English](README.en.md)
+
 面向 Windows 和 Linux 的本地桌面任务便签，中文界面名为「南风备忘录」。启动后常驻桌面右下角，用最短的路径记录待办；任务、设置与附件全部保存在本机 SQLite 数据库，不需要账号，也不发网络请求。
 
 当前版本 `0.2.5`，基于 Tauri 2、Rust、React 和 TypeScript。
