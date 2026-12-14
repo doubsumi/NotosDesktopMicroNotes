@@ -3,9 +3,13 @@
 [![Desktop checks](https://github.com/doubsumi/NotosDesktopMicroNotes/actions/workflows/ci.yml/badge.svg)](https://github.com/doubsumi/NotosDesktopMicroNotes/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-面向 Windows 和 Linux 的本地桌面任务便签。窗口常驻桌面一角，用最短的路径记录待办，所有数据保存在本机 SQLite 数据库中，不依赖账号与云服务。
+面向 Windows 和 Linux 的本地桌面任务便签，中文界面名为「南风备忘录」。窗口常驻桌面一角，用最短的路径记录待办，所有数据保存在本机 SQLite 数据库中，不依赖账号与云服务。
 
 当前版本 `0.2.5`，基于 Tauri 2、Rust、React 和 TypeScript。
+
+<p align="center">
+  <img src="docs/screenshots/today.png" width="360" alt="今日任务面板" />
+</p>
 
 ## 功能特性
 
@@ -16,6 +20,16 @@
 - **任务层级**：主任务下可挂一级子任务，子任务拥有独立的完成状态与排序。
 - **桌面优先**：置顶小窗、自定义标题栏、浅色/深色与背景外观设置、中英双语界面。
 - **完全本地**：任务、偏好设置与附件均存于用户数据目录中的 SQLite 文件。
+
+## 界面预览
+
+| 录入任务                                                | 任务内容                                              |
+| ------------------------------------------------------- | ----------------------------------------------------- |
+| <img src="docs/screenshots/composer.png" width="360" /> | <img src="docs/screenshots/reader.png" width="360" /> |
+
+| 右键操作                                            | 设置与关于                                              |
+| --------------------------------------------------- | ------------------------------------------------------- |
+| <img src="docs/screenshots/menu.png" width="360" /> | <img src="docs/screenshots/settings.png" width="360" /> |
 
 ## 下载与安装
 
