@@ -18,11 +18,11 @@ describe("desktop configuration", () => {
       alwaysOnTop: true,
       decorations: false,
       backgroundColor: "#ffffff",
-      width: 414,
-      height: 360,
+      width: 360,
+      height: 320,
     });
-    expect(window.width).toBeGreaterThan(window.minWidth);
-    expect(window.height).toBeGreaterThan(window.minHeight);
+    expect(window.width).toBeGreaterThanOrEqual(window.minWidth);
+    expect(window.height).toBeGreaterThanOrEqual(window.minHeight);
     expect(appConfig.app.security.capabilities).toEqual([
       capability.identifier,
       taskWindows.identifier,

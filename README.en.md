@@ -17,7 +17,7 @@ Current version `0.2.5`, built with Tauri 2, Rust, React and TypeScript.
 
 ### A small window that stays out of the way
 
-The window opens at the bottom-right of the primary display. It keeps native window behaviour while drawing its own title bar: pin on top, minimize, resize, and drag the bar to move it. The footprint is compacted to 414 × 360 for notepad duty, so it never covers your workspace.
+The window opens at the bottom-right of the primary display. It keeps native window behaviour while drawing its own title bar: pin on top, minimize, resize, and drag the bar to move it. It opens at its minimum size of 360 × 320, so it never covers your workspace.
 
 ### Four task panels
 
