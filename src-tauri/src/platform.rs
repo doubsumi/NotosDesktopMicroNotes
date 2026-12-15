@@ -35,11 +35,12 @@ pub(crate) fn place_main_window(window: &WebviewWindow) -> tauri::Result<()> {
 
 pub(crate) fn supports_window_position() -> bool {
     #[cfg(target_os = "linux")]
-    if std::env::var_os("WAYLAND_DISPLAY").is_some_and(|value| !value.is_empty())
-        || matches!(std::env::var("XDG_SESSION_TYPE").as_deref(), Ok("wayland"))
     {
-        return false;
+        let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|value| !value.is_empty())
+            || matches!(std::env::var("XDG_SESSION_TYPE").as_deref(), Ok("wayland"));
+        !wayland
     }
+    #[cfg(not(target_os = "linux"))]
     true
 }
 
