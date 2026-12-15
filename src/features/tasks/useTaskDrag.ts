@@ -34,7 +34,10 @@ interface TaskDrag {
   frame: number;
 }
 
-export function useTaskDrag(onMove: MoveTask) {
+export function useTaskDrag(
+  onMove: MoveTask,
+  onActivate?: (id: string) => void,
+) {
   const active = useRef<TaskDrag | null>(null);
 
   function reset() {
@@ -203,7 +206,14 @@ export function useTaskDrag(onMove: MoveTask) {
     drag.currentY = event.clientY;
     if (drag.dragging) paint(drag);
     const { source, target } = drag;
-    if (!drag.dragging || source === target) {
+    if (!drag.dragging) {
+      event.preventDefault();
+      event.stopPropagation();
+      reset();
+      onActivate?.(source.id);
+      return;
+    }
+    if (source === target) {
       reset();
       return;
     }

@@ -42,7 +42,9 @@ export function TaskList({
 }: TaskListProps) {
   const t = useText();
   const english = useLanguage() === "en";
-  const drag = useTaskDrag(onMove);
+  const drag = useTaskDrag(onMove, (id) => {
+    if (!pending.has(id)) onOpen(id);
+  });
 
   function renderCard(task: Task, peers: Task[], historyDay?: string) {
     const sortable =

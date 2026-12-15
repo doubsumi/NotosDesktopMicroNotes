@@ -869,10 +869,10 @@ button:disabled {
 
 .task-details-title {
   width: 100%;
-  padding: 6px 0;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  background: transparent;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-soft);
   color: var(--text);
   font-size: 19px;
   font-weight: 650;
