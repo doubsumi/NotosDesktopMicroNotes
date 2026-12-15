@@ -152,19 +152,32 @@ impl Server {
             }
             "notes_create" => {
                 let input = arguments(args)?;
-                encode(notes::create(self.connection()?, input)?)
+                encode(self.mutate(|connection| notes::create(connection, input))?)
             }
             "notes_update" => {
                 let input = arguments(args)?;
-                encode(notes::update(self.connection()?, input)?)
+                encode(self.mutate(|connection| notes::update(connection, input))?)
             }
             "notes_delete" => {
                 let input: notes::Delete = arguments(args)?;
-                notes::delete(self.connection()?, &input)?;
+                self.mutate(|connection| notes::delete(connection, &input))?;
                 Ok(json!({"id": input.id, "deleted": true}))
             }
             _ => Err("unknown_tool"),
         }
+    }
+
+    fn mutate<T>(
+        &mut self,
+        operation: impl FnOnce(&mut Connection) -> Result<T, &'static str>,
+    ) -> Result<T, &'static str> {
+        let connection = self.connection()?;
+        let before = connection.total_changes();
+        let result = operation(connection)?;
+        if connection.total_changes() != before {
+            crate::task_changes::publish(&self.store.0);
+        }
+        Ok(result)
     }
 
     fn connection(&mut self) -> Result<&mut Connection, &'static str> {

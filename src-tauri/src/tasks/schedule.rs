@@ -1,6 +1,6 @@
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{AppHandle, State};
 
 use super::{
     Category, TASK_COLUMNS, Task, TaskStore, database, read_category, read_task, set_completed,
@@ -206,18 +206,22 @@ pub(crate) async fn list_tasks(store: State<'_, TaskStore>) -> Result<TaskSnapsh
 
 #[tauri::command]
 pub(crate) async fn act_on_task(
+    app: AppHandle,
     store: State<'_, TaskStore>,
     id: String,
     action: TaskAction,
     history_day: Option<String>,
 ) -> Result<(), &'static str> {
     store
-        .run(move |connection| apply_action(connection, &id, action, history_day))
+        .mutate(&app, move |connection| {
+            apply_action(connection, &id, action, history_day)
+        })
         .await
 }
 
 #[tauri::command]
 pub(crate) async fn move_task(
+    app: AppHandle,
     store: State<'_, TaskStore>,
     id: String,
     target_id: String,
@@ -225,7 +229,9 @@ pub(crate) async fn move_task(
     today: bool,
 ) -> Result<(), &'static str> {
     store
-        .run(move |connection| reorder(connection, &id, &target_id, after, today))
+        .mutate(&app, move |connection| {
+            reorder(connection, &id, &target_id, after, today)
+        })
         .await
 }
 

@@ -1,7 +1,10 @@
 pub mod mcp;
 mod platform;
 mod settings;
+mod task_changes;
 mod task_windows;
+#[cfg(windows)]
+mod taskbar;
 mod tasks;
 mod window_placement;
 
@@ -48,14 +51,28 @@ pub fn run() {
         ])
         .setup(|app| {
             let directory = app.path().app_data_dir()?;
-            app.manage(tasks::TaskStore(directory.clone()));
+            if let Err(error) = std::fs::create_dir_all(&directory) {
+                eprintln!("Could not prepare app data directory: {error}");
+            }
+            let store = tasks::TaskStore(directory.clone());
             let window = app
                 .get_webview_window("main")
                 .expect("main window must be configured");
             if let Err(error) = window_placement::register(&window, &directory) {
                 eprintln!("Could not restore main window placement: {error}");
             }
+            #[cfg(windows)]
+            let taskbar_registered = taskbar::register(&window, &directory)
+                .inspect_err(|error| eprintln!("Could not manage taskbar visibility: {error}"))
+                .is_ok();
+            #[cfg(target_os = "linux")]
+            task_changes::watch(app.handle().clone(), &directory);
+            app.manage(store);
             window.show()?;
+            #[cfg(windows)]
+            if taskbar_registered {
+                let _ = window.set_skip_taskbar(true);
+            }
             Ok(())
         })
         .run(tauri::generate_context!())

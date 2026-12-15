@@ -37,19 +37,27 @@ pub(crate) async fn open_task_window(
         return window.set_focus().map_err(|_| "window_error");
     }
 
-    let parent_monitor = app
-        .get_webview_window("main")
+    let parent = app.get_webview_window("main");
+    let parent_monitor = parent
+        .as_ref()
         .and_then(|window| window.current_monitor().ok().flatten());
-    let child = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(PathBuf::from(route)))
+    let builder = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(PathBuf::from(route)))
         .title(title)
         .inner_size(560.0, 440.0)
         .min_inner_size(360.0, 270.0)
         .center()
         .always_on_top(true)
         .decorations(false)
-        .disable_drag_drop_handler()
-        .build()
-        .map_err(|_| "window_error")?;
+        .disable_drag_drop_handler();
+    #[cfg(windows)]
+    let builder = {
+        let builder = builder.skip_taskbar(true);
+        match &parent {
+            Some(parent) => builder.owner(parent).map_err(|_| "window_error")?,
+            None => builder,
+        }
+    };
+    let child = builder.build().map_err(|_| "window_error")?;
 
     if let Some(monitor) = parent_monitor
         && let Ok(size) = child.outer_size()

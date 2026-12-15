@@ -2,7 +2,7 @@ use std::{fs, path::PathBuf, time::Duration};
 
 use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
-use tauri::{Emitter, State, async_runtime::spawn_blocking};
+use tauri::{AppHandle, State, async_runtime::spawn_blocking};
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use uuid::Uuid;
 
@@ -73,6 +73,24 @@ pub(crate) struct Task {
 pub(crate) struct TaskStore(pub PathBuf);
 
 impl TaskStore {
+    async fn mutate<T: Send + 'static>(
+        &self,
+        app: &AppHandle,
+        operation: impl FnOnce(&mut Connection) -> Result<T, &'static str> + Send + 'static,
+    ) -> Result<T, &'static str> {
+        let (result, changed) = self
+            .run(move |connection| {
+                let before = connection.total_changes();
+                let result = operation(connection)?;
+                Ok((result, connection.total_changes() != before))
+            })
+            .await?;
+        if changed {
+            crate::task_changes::changed(app);
+        }
+        Ok(result)
+    }
+
     pub(crate) async fn run<T: Send + 'static>(
         &self,
         operation: impl FnOnce(&mut Connection) -> Result<T, &'static str> + Send + 'static,
@@ -283,26 +301,27 @@ fn update_note(
 
 #[tauri::command]
 pub(crate) async fn create_task(
-    app: tauri::AppHandle,
+    app: AppHandle,
     store: State<'_, TaskStore>,
     task: TaskInput,
     category: Category,
 ) -> Result<(), &'static str> {
     store
-        .run(move |connection| create(connection, task, None, category).map(|_| ()))
-        .await?;
-    let _ = app.emit_to("main", "tasks-changed", ());
-    Ok(())
+        .mutate(&app, move |connection| {
+            create(connection, task, None, category).map(|_| ())
+        })
+        .await
 }
 
 #[tauri::command]
 pub(crate) async fn create_subtask(
+    app: AppHandle,
     store: State<'_, TaskStore>,
     parent_id: String,
     title: String,
 ) -> Result<(), &'static str> {
     store
-        .run(move |connection| {
+        .mutate(&app, move |connection| {
             create(
                 connection,
                 TaskInput::titled(title),
@@ -316,12 +335,15 @@ pub(crate) async fn create_subtask(
 
 #[tauri::command]
 pub(crate) async fn update_task_note(
+    app: AppHandle,
     store: State<'_, TaskStore>,
     id: String,
     note_markdown: String,
 ) -> Result<String, &'static str> {
     store
-        .run(move |connection| update_note(connection, &id, note_markdown))
+        .mutate(&app, move |connection| {
+            update_note(connection, &id, note_markdown)
+        })
         .await
 }
 
