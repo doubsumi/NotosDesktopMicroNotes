@@ -7,7 +7,7 @@
 
 面向 Windows 和 Linux 的本地桌面任务便签，中文界面名为「南风备忘录」。启动后常驻桌面右下角，用最短的路径记录待办；任务、设置与附件全部保存在本机 SQLite 数据库，不需要账号，也不发网络请求。
 
-当前版本 `0.2.5`，基于 Tauri 2、Rust、React 和 TypeScript。
+当前版本 `0.2.6`，基于 Tauri 2、Rust、React 和 TypeScript。
 
 <p align="center">
   <img src="docs/screenshots/index.png" width="720" alt="应用启动后常驻桌面右下角" />
@@ -75,8 +75,8 @@
 
 已构建的安装包发布在 [Releases](https://github.com/doubsumi/NotosDesktopMicroNotes/releases) 页面，Windows 与 Linux 使用同一版本号和同一份源码构建。
 
-- **Windows x64 安装版**：`NotosDesktopMicroNotes_0.2.5_x64-setup.exe`，运行后按向导安装。
-- **Windows x64 绿色版**：`NotosDesktopMicroNotes-0.2.5-windows-x64-portable.zip`，解压后直接运行 `NotosDesktopMicroNotes.exe`，免安装，附 `.sha256` 校验文件。
+- **Windows x64 安装版**：`NotosDesktopMicroNotes_0.2.6_x64-setup.exe`，运行后按向导安装。
+- **Windows x64 绿色版**：`NotosDesktopMicroNotes-0.2.6-windows-x64-portable.zip`，解压后直接运行 `NotosDesktopMicroNotes.exe`，免安装，附 `.sha256` 校验文件。
 - **Linux x64**：`.deb`（`sudo dpkg -i` 安装）或 `.AppImage`（`chmod +x` 后直接运行）。
 
 运行时需要 WebView2 Runtime（Windows 10/11 默认预装）或 WebKitGTK 4.1（多数桌面发行版已提供）。

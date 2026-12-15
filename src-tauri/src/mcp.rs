@@ -401,4 +401,61 @@ mod tests {
         );
         assert_eq!(call("notes_list", json!({}))["items"], json!([]));
     }
+
+    #[test]
+    fn completes_and_reopens_notes_through_update() {
+        let mut server = server();
+        server.phase = Phase::Ready;
+        let mut call = |name, arguments| {
+            let result = server
+                .dispatch(
+                    "tools/call",
+                    json!({ "name": name, "arguments": arguments }),
+                )
+                .unwrap();
+            let text: Value =
+                serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+            assert_eq!(text, result["structuredContent"]);
+            assert_eq!(result["isError"], text.get("error").is_some());
+            text
+        };
+        let other = call("notes_create", json!({"title": "一次性"}));
+        let id = other["id"].clone();
+        assert_eq!(other["completed"], false);
+        assert_eq!(
+            call("notes_update", json!({"id": id}))["error"],
+            "invalid_arguments"
+        );
+        assert_eq!(
+            call("notes_update", json!({"id": id, "completed": true}))["completed"],
+            true
+        );
+        assert_eq!(
+            call("notes_list", json!({"query": "一次性"}))["items"][0]["completed"],
+            true
+        );
+        assert_eq!(
+            call("notes_update", json!({"id": id, "completed": false}))["completed"],
+            false
+        );
+
+        let daily = call(
+            "notes_create",
+            json!({"title": "每日", "category": "daily"}),
+        );
+        let daily_id = daily["id"].clone();
+        assert_eq!(daily["completed"], false);
+        assert_eq!(
+            call("notes_update", json!({"id": daily_id, "completed": true}))["completed"],
+            true
+        );
+        assert_eq!(
+            call("notes_get", json!({"id": daily_id}))["completed"],
+            true
+        );
+        assert_eq!(
+            call("notes_update", json!({"id": daily_id, "completed": false}))["completed"],
+            false
+        );
+    }
 }

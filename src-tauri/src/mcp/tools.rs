@@ -69,15 +69,17 @@ pub(super) fn definitions() -> Vec<Value> {
         ),
         tool(
             "notes_update",
-            "Edit part of one active note and return its new details. Omitted fields are preserved. An empty images array clears all images.",
+            "Edit part of one active note and return its new details. Omitted fields are preserved. An empty images array clears all images. completed toggles a one-off note or records today's check-in for a recurring note.",
             false,
             true,
             json!({"type": "object", "additionalProperties": false, "required": ["id"], "properties": {
                 "id": id, "ifUpdatedAt": version, "title": title, "contentMarkdown": body,
-                "noteMarkdown": note, "images": images
+                "noteMarkdown": note, "images": images,
+                "completed": {"type": "boolean", "description": "true completes the note, false reopens it. Recurring notes keep their completion history."}
             }, "anyOf": [
                 {"required": ["title"]}, {"required": ["contentMarkdown"]},
-                {"required": ["noteMarkdown"]}, {"required": ["images"]}
+                {"required": ["noteMarkdown"]}, {"required": ["images"]},
+                {"required": ["completed"]}
             ]}),
         ),
         tool(

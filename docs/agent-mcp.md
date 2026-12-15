@@ -8,15 +8,15 @@
 
 ## 工具与数据
 
-| 工具 | 参数与行为 |
-| --- | --- |
-| `notes_list` | 可选 `query`、`category`、`limit`、`cursor`。`query` 对标题、正文或备注做字面子串匹配，英文 ASCII 字母忽略大小写。按稳定的 ID 顺序分页，默认 20 条，最多 100 条。返回 `items` 和 `nextCursor`，末页的 `nextCursor` 为 `null`。 |
-| `notes_get` | 必填 `id`，可选 `includeImages`，默认 `false`。返回正文、备注及图片元数据，启用 `includeImages` 时附带 Base64。 |
-| `notes_create` | 必填 `title`，可选 `contentMarkdown`、`noteMarkdown`、`category`、`parentId`、`images`。新建顶层任务默认归为 `other`，子任务继承父任务的分类。返回详情和新 ID。 |
-| `notes_update` | 必填 `id`，至少提供 `title`、`contentMarkdown`、`noteMarkdown`、`images` 中的一项。返回更新后的详情。可选 `ifUpdatedAt` 用于避免覆盖读取后发生的修改。 |
-| `notes_delete` | 必填 `id`，可选 `ifUpdatedAt`。复用桌面端的移除操作，软删除目标及其子任务，保留日常任务完成历史。返回 `id` 和 `deleted: true`。 |
+| 工具           | 参数与行为                                                                                                                                                                                                                                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `notes_list`   | 可选 `query`、`category`、`limit`、`cursor`。`query` 对标题、正文或备注做字面子串匹配，英文 ASCII 字母忽略大小写。按稳定的 ID 顺序分页，默认 20 条，最多 100 条。返回 `items` 和 `nextCursor`，末页的 `nextCursor` 为 `null`。                                                                                     |
+| `notes_get`    | 必填 `id`，可选 `includeImages`，默认 `false`。返回正文、备注及图片元数据，启用 `includeImages` 时附带 Base64。                                                                                                                                                                                                    |
+| `notes_create` | 必填 `title`，可选 `contentMarkdown`、`noteMarkdown`、`category`、`parentId`、`images`。新建顶层任务默认归为 `other`，子任务继承父任务的分类。返回详情和新 ID。                                                                                                                                                    |
+| `notes_update` | 必填 `id`，至少提供 `title`、`contentMarkdown`、`noteMarkdown`、`images`、`completed` 中的一项。返回更新后的详情。可选 `ifUpdatedAt` 用于避免覆盖读取后发生的修改。`completed` 为 `true` 时标记完成，普通任务写入完成状态，日常任务记录今天的打卡；为 `false` 时重新打开，日常任务只清除今天的完成记录，历史保留。 |
+| `notes_delete` | 必填 `id`，可选 `ifUpdatedAt`。复用桌面端的移除操作，软删除目标及其子任务，保留日常任务完成历史。返回 `id` 和 `deleted: true`。                                                                                                                                                                                    |
 
-`daily` 对应日常任务，`other` 对应其他任务。列表包含已完成但未移除的任务，列表和详情的 `completed` 表示普通任务的完成状态。日常任务的按日打卡、重排及调度由桌面端管理。软删除后的记录从 Agent 列表和详情中隐藏。
+`daily` 对应日常任务，`other` 对应其他任务。列表包含已完成但未移除的任务；列表和详情的 `completed` 对普通任务表示完成状态，对日常任务表示今天是否已打卡。日常任务的按日重置、重排及调度仍由桌面端管理。软删除后的记录从 Agent 列表和详情中隐藏。
 
 每条摘要包含 `id`、`title`、`category`、`parentId`、`completed`、`hasContent` 和 `updatedAt`。详情另外包含 `contentMarkdown`、`noteMarkdown` 和 `images`。标题为 1–120 个字符，正文及备注各限 64 KiB UTF-8。更新时省略的字段保留旧值，空正文或备注表示清空。图片在正文中使用 `![说明](attachment:1)` 引用。`images` 提供时整组替换，空数组清除图片，省略时保留已有图片。图片输入含 `id`、`mimeType`、`dataBase64`，支持 PNG、JPEG、GIF 和 WebP，单张限 5 MiB，每条限 8 张、合计限 15 MiB。
 

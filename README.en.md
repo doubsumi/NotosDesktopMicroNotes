@@ -7,7 +7,7 @@
 
 A local-first desktop task notepad for Windows and Linux, shipped with the Chinese interface name 「南风备忘录」. It parks itself in the bottom-right corner of your desktop so a thought costs one click to capture. Tasks, settings and attachments all live in a local SQLite database: no account, no network requests.
 
-Current version `0.2.5`, built with Tauri 2, Rust, React and TypeScript.
+Current version `0.2.6`, built with Tauri 2, Rust, React and TypeScript.
 
 <p align="center">
   <img src="docs/screenshots/index.png" width="720" alt="The app sitting in the bottom-right corner after launch" />
@@ -75,8 +75,8 @@ All data lives in `desktop_micro_notes.sqlite3` in the user data directory: task
 
 Builds are published on the [Releases](https://github.com/doubsumi/NotosDesktopMicroNotes/releases) page. Windows and Linux packages are built from the same source with the same version number.
 
-- **Windows x64 installer**: `NotosDesktopMicroNotes_0.2.5_x64-setup.exe`, run the wizard.
-- **Windows x64 portable**: `NotosDesktopMicroNotes-0.2.5-windows-x64-portable.zip`, unzip and run `NotosDesktopMicroNotes.exe`, no installation; a `.sha256` file is included.
+- **Windows x64 installer**: `NotosDesktopMicroNotes_0.2.6_x64-setup.exe`, run the wizard.
+- **Windows x64 portable**: `NotosDesktopMicroNotes-0.2.6-windows-x64-portable.zip`, unzip and run `NotosDesktopMicroNotes.exe`, no installation; a `.sha256` file is included.
 - **Linux x64**: `.deb` (`sudo dpkg -i`) or `.AppImage` (`chmod +x`, then run).
 
 A WebView2 Runtime (preinstalled on Windows 10/11) or WebKitGTK 4.1 (available in most desktop distributions) is required at runtime.

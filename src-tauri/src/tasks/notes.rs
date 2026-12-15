@@ -4,11 +4,15 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     Category, TaskInput, content, database, insert_task, markdown, read_category, schedule,
-    task_title, timestamp,
+    set_completed, task_title, timestamp,
 };
 
-const SUMMARY_COLUMNS: &str =
-    "id, title, category, parent_id, is_completed, content_md <> '', updated_at";
+const SUMMARY_COLUMNS: &str = "id, title, category, parent_id,
+    CASE WHEN category = 'daily' THEN EXISTS (
+        SELECT 1 FROM daily_task_log
+        WHERE task_id = tasks.id AND day = date('now', 'localtime') AND status = 'completed'
+    ) ELSE is_completed END,
+    content_md <> '', updated_at";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -101,6 +105,7 @@ pub(crate) struct Update {
     content_markdown: Option<String>,
     note_markdown: Option<String>,
     images: Option<Vec<content::Image>>,
+    completed: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -227,6 +232,35 @@ fn check_version(
     Ok(())
 }
 
+fn set_completion(connection: &Connection, id: &str, completed: bool) -> Result<(), &'static str> {
+    let category = database(
+        connection
+            .query_row(
+                "SELECT category FROM tasks WHERE id = ?1 AND deleted_at IS NULL",
+                [id],
+                |row| read_category(&row.get::<_, String>(0)?),
+            )
+            .optional(),
+    )?
+    .ok_or("task_not_found")?;
+    match category {
+        Category::Other => set_completed(connection, id, completed),
+        Category::Daily => {
+            let day = schedule::local_day(connection)?;
+            if completed {
+                schedule::set_daily_status(connection, id, &day, "completed")
+            } else {
+                database(connection.execute(
+                    "DELETE FROM daily_task_log
+                     WHERE task_id = ?1 AND day = ?2 AND status = 'completed'",
+                    params![id, day],
+                ))?;
+                Ok(())
+            }
+        }
+    }
+}
+
 pub(crate) fn update(connection: &mut Connection, input: Update) -> Result<Detail, &'static str> {
     let title = input.title.as_deref().map(task_title).transpose()?;
     let body = input
@@ -239,17 +273,27 @@ pub(crate) fn update(connection: &mut Connection, input: Update) -> Result<Detai
         .as_deref()
         .map(|note| markdown(note, "invalid_note"))
         .transpose()?;
-    if title.is_none() && body.is_none() && note.is_none() && input.images.is_none() {
+    if title.is_none()
+        && body.is_none()
+        && note.is_none()
+        && input.images.is_none()
+        && input.completed.is_none()
+    {
         return Err("invalid_arguments");
     }
     let transaction =
         database(connection.transaction_with_behavior(TransactionBehavior::Immediate))?;
     check_version(&transaction, &input.id, input.if_updated_at.as_deref())?;
-    database(transaction.execute(
-        "UPDATE tasks SET title = COALESCE(?2, title), content_md = COALESCE(?3, content_md),
-                          note_md = COALESCE(?4, note_md), updated_at = ?5 WHERE id = ?1",
-        params![input.id, title, body, note, timestamp()?],
-    ))?;
+    if title.is_some() || body.is_some() || note.is_some() {
+        database(transaction.execute(
+            "UPDATE tasks SET title = COALESCE(?2, title), content_md = COALESCE(?3, content_md),
+                              note_md = COALESCE(?4, note_md), updated_at = ?5 WHERE id = ?1",
+            params![input.id, title, body, note, timestamp()?],
+        ))?;
+    }
+    if let Some(completed) = input.completed {
+        set_completion(&transaction, &input.id, completed)?;
+    }
     if let Some(images) = input.images {
         database(transaction.execute("DELETE FROM task_images WHERE task_id = ?1", [&input.id]))?;
         content::save_images(&transaction, &input.id, images)?;
