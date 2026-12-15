@@ -46,3 +46,50 @@ cargo build --manifest-path src-tauri/Cargo.toml --release --bin notos-mcp
 ```
 
 在 Codex 中也可以使用 `codex mcp add notos -- <notos-mcp.exe 的绝对路径>`。为验收或开发创建独立数据时，让客户端追加参数 `--data-dir <测试目录的绝对路径>`。
+
+## 在 TRAE 中使用
+
+在 TRAE 中通过 MCP 配置接入，配置写在项目根目录的 `.trae/mcp.json`，或在 AI 面板的 MCP 设置里新增同名服务。两种方式使用相同的 `mcpServers` 结构。
+
+```json
+{
+  "mcpServers": {
+    "notos": {
+      "command": "E:\\Projects\\NotosDesktopMicroNotes\\src-tauri\\target\\release\\notos-mcp.exe",
+      "args": []
+    }
+  }
+}
+```
+
+保存后重新加载 MCP 服务，`notos` 的五个工具即可在对话中调用。首次调用前确认路径指向真实可执行文件；使用 Windows 验收包时，`notos-mcp.exe` 需要与 `WebView2Loader.dll` 位于同一目录。需要与桌面应用隔离的数据时，在 `args` 中追加 `"--data-dir", "E:\\NotosDataTest"`。
+
+可用的提问方式举例：
+
+- 「列出今天还没完成的任务」——TRAE 调用 `notes_list`，再按 `completed` 过滤。
+- 「把「写周报」标记为完成」——先 `notes_list` 定位 ID，再用 `notes_update` 传 `completed: true`。
+- 「新建一个日常任务，提醒我每天背单词」——`notes_create` 传 `category: "daily"`。
+
+桌面应用保持运行即可看到改动：MCP 写入后会触发本地通知，任务列表在约 1 秒内刷新。
+
+## 其他 Agent 的通用调用方式
+
+任何支持 MCP 的客户端都用同一份 `mcpServers` 配置，只改配置文件位置。常见位置如下。
+
+| 客户端           | 配置位置                                       |
+| ---------------- | ---------------------------------------------- |
+| Claude Desktop   | `claude_desktop_config.json` 的 `mcpServers`   |
+| Cursor           | `.cursor/mcp.json` 或全局 `~/.cursor/mcp.json` |
+| Cline / Roo Code | MCP Servers 面板中的 JSON 配置                 |
+| Continue         | `config.json` 的 `mcpServers`                  |
+| Codex CLI        | `codex mcp add notos -- <可执行文件绝对路径>`  |
+
+不支持 MCP 的 Agent 可以按协议直接驱动进程：以 `stdio` 启动 `notos-mcp`，每行写入一条 UTF-8 JSON-RPC 2.0 消息，每行读取一条响应。最小调用序列是 `initialize`、`notifications/initialized`、`tools/list`，之后用 `tools/call` 执行具体工具。
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"my-agent","version":"1.0.0"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"notes_list","arguments":{"limit":20}}}
+```
+
+`initialize` 的 `protocolVersion` 也可填 `2025-06-18`。工具结果在 `result.structuredContent` 中，同时附带等价的 JSON 文本；失败时 `result.isError` 为 `true`，`result.structuredContent.error` 给出可处理的原因。写入前先读取可拿到 `updatedAt`，把它作为 `ifUpdatedAt` 传给 `notes_update` 或 `notes_delete`，可以避免覆盖期间的其他修改。关闭进程的输入流后服务退出，无需额外的 shutdown 消息。
