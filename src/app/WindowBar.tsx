@@ -3,7 +3,7 @@ import { TooltipButton } from "./TooltipButton";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Copy, Minus, Pin, PinOff, Square, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import appIcon from "../../src-tauri/icons/32x32.png?no-inline";
+import appIcon from "./window-icon.png";
 
 const edges = [
   "North",
