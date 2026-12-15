@@ -1,9 +1,9 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use tauri::{State, Url};
 
-use super::{TaskStore, database};
+use super::{TaskStore, database, markdown, task_title, timestamp};
 
 const MAX_IMAGES: usize = 8;
 const MAX_IMAGE_BYTES: usize = 5 * 1024 * 1024;
@@ -23,6 +23,29 @@ pub(crate) struct TaskContent {
     title: String,
     content_markdown: String,
     images: Vec<Image>,
+}
+
+pub(crate) fn update_content(
+    connection: &mut Connection,
+    id: &str,
+    title: String,
+    content_markdown: String,
+) -> Result<TaskContent, &'static str> {
+    let title = task_title(&title)?;
+    let content_markdown = markdown(&content_markdown, "invalid_task")?;
+    let transaction =
+        database(connection.transaction_with_behavior(TransactionBehavior::Immediate))?;
+    let changed = database(transaction.execute(
+        "UPDATE tasks SET title = ?2, content_md = ?3, updated_at = ?4
+         WHERE id = ?1 AND deleted_at IS NULL",
+        params![id, title, content_markdown, timestamp()?],
+    ))?;
+    if changed == 0 {
+        return Err("task_not_found");
+    }
+    let result = get_content(&transaction, id)?;
+    database(transaction.commit())?;
+    Ok(result)
 }
 
 pub(crate) fn matches_image_type(mime: &str, bytes: &[u8]) -> bool {
@@ -107,6 +130,21 @@ pub(crate) async fn get_task_content(
     store
         .run(move |connection| get_content(connection, &id))
         .await
+}
+
+#[tauri::command]
+pub(crate) async fn update_task_content(
+    app: tauri::AppHandle,
+    store: State<'_, TaskStore>,
+    id: String,
+    title: String,
+    content_markdown: String,
+) -> Result<TaskContent, &'static str> {
+    let result = store
+        .run(move |connection| update_content(connection, &id, title, content_markdown))
+        .await?;
+    crate::task_changes::changed(&app);
+    Ok(result)
 }
 
 #[tauri::command]

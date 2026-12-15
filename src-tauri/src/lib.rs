@@ -33,6 +33,7 @@ pub fn run() {
             tasks::create_subtask,
             tasks::update_task_note,
             tasks::content::get_task_content,
+            tasks::content::update_task_content,
             tasks::content::open_web_link,
             tasks::schedule::act_on_task,
             tasks::schedule::move_task,

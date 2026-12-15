@@ -51,6 +51,18 @@ export function getTaskContent(id: string) {
   return invoke<TaskContent & { title: string }>("get_task_content", { id });
 }
 
+export function updateTaskContent(
+  id: string,
+  title: string,
+  contentMarkdown: string,
+) {
+  return invoke<TaskContent & { title: string }>("update_task_content", {
+    id,
+    title,
+    contentMarkdown,
+  });
+}
+
 export function openWebLink(url: string) {
   return invoke<void>("open_web_link", { url });
 }

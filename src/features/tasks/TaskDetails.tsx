@@ -3,7 +3,12 @@ import { TooltipButton } from "../../app/TooltipButton";
 import { useEffect, useState } from "react";
 import Markdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { getTaskContent, openWebLink, type TaskContent } from "./taskApi";
+import {
+  getTaskContent,
+  openWebLink,
+  updateTaskContent,
+  type TaskContent,
+} from "./taskApi";
 import { TaskWindowFrame } from "../../app/TaskWindowFrame";
 
 const imageReference = /^attachment:(\d+)$/;
@@ -14,12 +19,19 @@ export function TaskDetails({ taskId }: { taskId: string }) {
     (TaskContent & { title: string }) | null
   >(null);
   const [error, setError] = useState("");
+  const [title, setTitle] = useState("");
+  const [markdown, setMarkdown] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     void getTaskContent(taskId).then(
       (result) => {
-        if (!cancelled) setContent(result);
+        if (!cancelled) {
+          setContent(result);
+          setTitle(result.title);
+          setMarkdown(result.contentMarkdown);
+        }
       },
       () => {
         if (!cancelled) setError(t("无法加载任务内容。"));
@@ -30,10 +42,32 @@ export function TaskDetails({ taskId }: { taskId: string }) {
     };
   }, [taskId]);
 
+  async function save() {
+    if (!content || saving || !title.trim()) return;
+    setSaving(true);
+    setError("");
+    try {
+      const result = await updateTaskContent(taskId, title, markdown);
+      setContent(result);
+      setTitle(result.title);
+      setMarkdown(result.contentMarkdown);
+    } catch (failure) {
+      setError(
+        failure === "invalid_task"
+          ? t("标题限 120 字，正文限 64 KB。")
+          : failure === "task_not_found"
+            ? t("任务已不存在。")
+            : t("任务内容保存失败。"),
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const images = new Map(content?.images.map((image) => [image.id, image]));
 
   return (
-    <TaskWindowFrame title={content?.title ?? t("任务内容")}>
+    <TaskWindowFrame title={title || content?.title || t("任务内容")}>
       <div className="task-details-body">
         {error && (
           <p className="composer-error" role="alert">
@@ -41,58 +75,96 @@ export function TaskDetails({ taskId }: { taskId: string }) {
           </p>
         )}
         {content ? (
-          <div className="task-content task-markdown">
-            <Markdown
-              skipHtml
-              remarkPlugins={[remarkGfm]}
-              urlTransform={(url, key) =>
-                key === "src" && imageReference.test(url)
-                  ? url
-                  : defaultUrlTransform(url)
-              }
-              components={{
-                img: ({ src, alt }) => {
-                  const id =
-                    typeof src === "string" && imageReference.exec(src)?.[1];
-                  const image = id && images.get(Number(id));
-                  if (!image)
-                    return (
-                      <span>
-                        {alt || t("图片")}
-                        {t("（未嵌入）")}
-                      </span>
-                    );
-                  return (
-                    <img
-                      src={`data:${image.mimeType};base64,${image.dataBase64}`}
-                      alt={alt ?? ""}
-                    />
-                  );
-                },
-                a: ({ href, children }) =>
-                  href && /^https?:\/\//i.test(href) ? (
-                    <TooltipButton
-                      type="button"
-                      role="link"
-                      className="markdown-link"
-                      tooltip={href}
-                      onClick={() => {
-                        setError("");
-                        void openWebLink(href).catch(() =>
-                          setError(t("无法打开链接。")),
+          <form
+            className="task-details-editor"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save();
+            }}
+          >
+            <input
+              className="task-details-title"
+              value={title}
+              maxLength={120}
+              aria-label={t("标题")}
+              onChange={(event) => setTitle(event.currentTarget.value)}
+              disabled={saving}
+            />
+            <textarea
+              className="task-details-markdown"
+              value={markdown}
+              aria-label={t("任务正文 Markdown")}
+              onChange={(event) => setMarkdown(event.currentTarget.value)}
+              disabled={saving}
+              spellCheck={false}
+            />
+            <div className="task-details-actions">
+              <span>{markdown.length}/65536</span>
+              <button
+                className="submit"
+                type="submit"
+                disabled={saving || !title.trim()}
+              >
+                {saving ? t("保存中…") : t("保存")}
+              </button>
+            </div>
+            <div className="task-details-preview">
+              <p className="task-details-preview-label">{t("预览")}</p>
+              <div className="task-content task-markdown">
+                <Markdown
+                  skipHtml
+                  remarkPlugins={[remarkGfm]}
+                  urlTransform={(url, key) =>
+                    key === "src" && imageReference.test(url)
+                      ? url
+                      : defaultUrlTransform(url)
+                  }
+                  components={{
+                    img: ({ src, alt }) => {
+                      const id =
+                        typeof src === "string" &&
+                        imageReference.exec(src)?.[1];
+                      const image = id && images.get(Number(id));
+                      if (!image)
+                        return (
+                          <span>
+                            {alt || t("图片")}
+                            {t("（未嵌入）")}
+                          </span>
                         );
-                      }}
-                    >
-                      {children}
-                    </TooltipButton>
-                  ) : (
-                    <span>{children}</span>
-                  ),
-              }}
-            >
-              {content.contentMarkdown}
-            </Markdown>
-          </div>
+                      return (
+                        <img
+                          src={`data:${image.mimeType};base64,${image.dataBase64}`}
+                          alt={alt ?? ""}
+                        />
+                      );
+                    },
+                    a: ({ href, children }) =>
+                      href && /^https?:\/\//i.test(href) ? (
+                        <TooltipButton
+                          type="button"
+                          role="link"
+                          className="markdown-link"
+                          tooltip={href}
+                          onClick={() => {
+                            setError("");
+                            void openWebLink(href).catch(() =>
+                              setError(t("无法打开链接。")),
+                            );
+                          }}
+                        >
+                          {children}
+                        </TooltipButton>
+                      ) : (
+                        <span>{children}</span>
+                      ),
+                  }}
+                >
+                  {markdown}
+                </Markdown>
+              </div>
+            </div>
+          </form>
         ) : (
           !error && <p role="status">{t("正在加载任务内容…")}</p>
         )}

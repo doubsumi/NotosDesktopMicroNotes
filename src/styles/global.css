@@ -856,6 +856,64 @@ button:disabled {
   overflow: auto;
 }
 
+.task-details-editor {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.task-details-title {
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: 19px;
+  font-weight: 650;
+}
+
+.task-details-markdown {
+  width: 100%;
+  min-height: 220px;
+  flex: 1;
+  resize: vertical;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font:
+    14px/1.6 "IBM Plex Mono",
+    Consolas,
+    monospace;
+}
+
+.task-details-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.task-details-actions .submit {
+  width: auto;
+  min-width: 90px;
+}
+
+.task-details-preview {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.task-details-preview-label {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .task-window-editor {
   display: flex;
   flex: 1;

@@ -123,6 +123,14 @@ export function TaskCard({
       tabIndex={0}
       aria-label={isSubtask ? t("子任务") : t("任务")}
       aria-haspopup="menu"
+      onClick={(event) => {
+        const target = event.target as HTMLElement;
+        if (
+          target.closest("button, input, textarea, a, [data-task-drag-handle]")
+        )
+          return;
+        if (!editing && !pending) onOpen(task.id);
+      }}
       onContextMenu={(event) => {
         if (event.target instanceof HTMLTextAreaElement) return;
         event.preventDefault();
