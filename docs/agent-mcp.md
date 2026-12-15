@@ -30,6 +30,8 @@
 cargo build --manifest-path src-tauri/Cargo.toml --release --bin notos-mcp
 ```
 
+使用 Windows x64 验收包时，将压缩包内的 `notos-mcp.exe` 和 `WebView2Loader.dll` 解压到同一个目录，再注册该目录下的可执行文件。从源码构建时可直接使用构建目录中的可执行文件。
+
 在支持本地 MCP 的客户端中填写可执行文件的绝对路径。例如，使用 `mcpServers` 配置格式的客户端可填写以下内容。
 
 ```json

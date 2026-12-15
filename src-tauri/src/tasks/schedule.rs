@@ -134,15 +134,18 @@ fn apply_action(
         }
         (Category::Other, TaskAction::Complete) => set_completed(&transaction, id, true)?,
         (Category::Other, TaskAction::Reopen) => set_completed(&transaction, id, false)?,
-        (_, TaskAction::Retire) => {
-            database(transaction.execute(
-                "UPDATE tasks SET deleted_at = ?2, updated_at = ?2
-                 WHERE deleted_at IS NULL AND (id = ?1 OR parent_id = ?1)",
-                params![id, timestamp()?],
-            ))?;
-        }
+        (_, TaskAction::Retire) => retire(&transaction, id)?,
     }
     database(transaction.commit())
+}
+
+pub(super) fn retire(connection: &Connection, id: &str) -> Result<(), &'static str> {
+    database(connection.execute(
+        "UPDATE tasks SET deleted_at = ?2, updated_at = ?2
+         WHERE deleted_at IS NULL AND (id = ?1 OR parent_id = ?1)",
+        params![id, timestamp()?],
+    ))?;
+    Ok(())
 }
 
 fn reorder(

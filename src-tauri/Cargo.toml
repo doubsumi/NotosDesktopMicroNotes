@@ -4,16 +4,22 @@ version = "0.2.5"
 edition = "2024"
 license = "MIT"
 publish = false
+default-run = "NotosDesktopMicroNotes"
 
 [[bin]]
 name = "NotosDesktopMicroNotes"
 path = "src/main.rs"
+
+[[bin]]
+name = "notos-mcp"
+path = "src/bin/notos-mcp.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
 base64 = "0.23"
+dirs = "7"
 open = "5"
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }

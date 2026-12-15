@@ -7,6 +7,7 @@ use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use uuid::Uuid;
 
 pub(crate) mod content;
+pub(crate) mod notes;
 pub(crate) mod schedule;
 
 const MAX_TASK_BYTES: usize = 64 * 1024;
@@ -82,7 +83,7 @@ impl TaskStore {
             .map_err(|_| "database_error")?
     }
 
-    fn open(&self) -> Result<Connection, &'static str> {
+    pub(crate) fn open(&self) -> Result<Connection, &'static str> {
         fs::create_dir_all(&self.0).map_err(|_| "database_error")?;
         let mut connection =
             database(Connection::open(self.0.join("desktop_micro_notes.sqlite3")))?;
@@ -164,29 +165,45 @@ fn timestamp() -> Result<String, &'static str> {
         .map_err(|_| "database_error")
 }
 
+fn task_title(title: &str) -> Result<&str, &'static str> {
+    let title = title.trim();
+    if title.is_empty() || title.chars().count() > 120 || title.contains(['\n', '\r']) {
+        return Err("invalid_task");
+    }
+    Ok(title)
+}
+
+fn markdown<'a>(value: &'a str, error: &'static str) -> Result<&'a str, &'static str> {
+    if value.len() > MAX_TASK_BYTES {
+        return Err(error);
+    }
+    Ok(if value.trim().is_empty() { "" } else { value })
+}
+
 fn create(
     connection: &mut Connection,
     input: TaskInput,
     parent_id: Option<String>,
     category: Category,
 ) -> Result<Task, &'static str> {
-    let title = input.title.trim();
-    if title.is_empty()
-        || title.chars().count() > 120
-        || title.contains(['\n', '\r'])
-        || input.content_markdown.len() > MAX_TASK_BYTES
-    {
-        return Err("invalid_task");
-    }
-    let body = if input.content_markdown.trim().is_empty() {
-        ""
-    } else {
-        &input.content_markdown
-    };
-
-    let now = timestamp()?;
     let transaction =
         database(connection.transaction_with_behavior(TransactionBehavior::Immediate))?;
+    let task = insert_task(&transaction, input, parent_id, category, "")?;
+    database(transaction.commit())?;
+    Ok(task)
+}
+
+fn insert_task(
+    transaction: &rusqlite::Transaction<'_>,
+    input: TaskInput,
+    parent_id: Option<String>,
+    category: Category,
+    note: &str,
+) -> Result<Task, &'static str> {
+    let title = task_title(&input.title)?;
+    let body = markdown(&input.content_markdown, "invalid_task")?;
+    let note = markdown(note, "invalid_note")?;
+    let now = timestamp()?;
     let category = match &parent_id {
         Some(id) => database(transaction.query_row(
             "SELECT category FROM tasks WHERE id = ?1 AND parent_id IS NULL AND deleted_at IS NULL",
@@ -217,7 +234,7 @@ fn create(
         id: Uuid::new_v4().to_string(),
         title: title.to_owned(),
         completed: false,
-        note_markdown: String::new(),
+        note_markdown: note.to_owned(),
         parent_id,
         category,
         cancelled: false,
@@ -225,12 +242,11 @@ fn create(
         today_order,
     };
     database(transaction.execute(
-        "INSERT INTO tasks (id, title, content_md, created_at, updated_at, parent_id, category, sort_order, today_order)
-         VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?8)",
-        params![task.id, task.title, body, now, task.parent_id, category.as_str(), order + step, today_order],
+        "INSERT INTO tasks (id, title, content_md, created_at, updated_at, parent_id, category, sort_order, today_order, note_md)
+         VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?8, ?9)",
+        params![task.id, task.title, body, now, task.parent_id, category.as_str(), order + step, today_order, note],
     ))?;
-    content::save_images(&transaction, &task.id, input.images)?;
-    database(transaction.commit())?;
+    content::save_images(transaction, &task.id, input.images)?;
     Ok(task)
 }
 
@@ -252,14 +268,9 @@ fn set_completed(connection: &Connection, id: &str, completed: bool) -> Result<(
 fn update_note(
     connection: &Connection,
     id: &str,
-    mut note_markdown: String,
+    note_markdown: String,
 ) -> Result<String, &'static str> {
-    if note_markdown.len() > MAX_TASK_BYTES {
-        return Err("invalid_note");
-    }
-    if note_markdown.trim().is_empty() {
-        note_markdown.clear();
-    }
+    let note_markdown = markdown(&note_markdown, "invalid_note")?;
     let changed = database(connection.execute(
         "UPDATE tasks SET note_md = ?2, updated_at = ?3 WHERE id = ?1 AND deleted_at IS NULL",
         params![id, note_markdown, timestamp()?],
@@ -267,7 +278,7 @@ fn update_note(
     if changed == 0 {
         return Err("task_not_found");
     }
-    Ok(note_markdown)
+    Ok(note_markdown.to_owned())
 }
 
 #[tauri::command]

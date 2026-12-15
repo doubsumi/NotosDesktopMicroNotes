@@ -1,3 +1,4 @@
+pub mod mcp;
 mod platform;
 mod settings;
 mod task_windows;
