@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Language } from "./i18n";
 export type { Language } from "./i18n";
 
@@ -18,7 +18,11 @@ export function useTheme() {
     opacity: 1,
   });
   const [pending, setPending] = useState(true);
-  const [previewOpacity, setPreviewOpacity] = useState<number | null>(null);
+  const opacityWrite = useRef({
+    saved: 1,
+    next: null as number | null,
+    pending: null as Promise<void> | null,
+  });
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -33,9 +37,9 @@ export function useTheme() {
   useLayoutEffect(() => {
     document.documentElement.style.setProperty(
       "--background-opacity",
-      String(background.imageUrl ? (previewOpacity ?? background.opacity) : 0),
+      String(background.imageUrl ? background.opacity : 0),
     );
-  }, [background.imageUrl, background.opacity, previewOpacity]);
+  }, [background.imageUrl, background.opacity]);
 
   useEffect(() => {
     const url = background.imageUrl;
@@ -84,6 +88,7 @@ export function useTheme() {
         const imageUrl = URL.createObjectURL(
           new Blob([bytes], { type: settings.mime }),
         );
+        opacityWrite.current.saved = settings.opacity;
         setBackground({ imageUrl, opacity: settings.opacity });
       }
     })().catch(() => {});
@@ -113,18 +118,47 @@ export function useTheme() {
 
   async function chooseBackground(file: File) {
     const bytes = await file.arrayBuffer();
+    await opacityWrite.current.pending?.catch(() => {});
     const mime = await invoke<string>("set_background_image", bytes);
     const imageUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
     setBackground((current) => ({ ...current, imageUrl }));
   }
 
-  async function saveBackgroundOpacity(opacity: number) {
-    await invoke("set_background_opacity", { opacity });
+  function saveBackgroundOpacity(opacity: number) {
+    const write = opacityWrite.current;
     setBackground((current) => ({ ...current, opacity }));
+    write.next = opacity;
+    write.pending ??= flushOpacity();
+    return write.pending;
+  }
+
+  async function flushOpacity() {
+    const write = opacityWrite.current;
+    try {
+      // Persist only the latest slider value received while a write is in flight.
+      while (write.next !== null) {
+        const opacity = write.next;
+        write.next = null;
+        try {
+          await invoke("set_background_opacity", { opacity });
+          write.saved = opacity;
+        } catch (error) {
+          if (write.next === null) {
+            const saved = write.saved;
+            setBackground((current) => ({ ...current, opacity: saved }));
+            throw error;
+          }
+        }
+      }
+    } finally {
+      write.pending = null;
+    }
   }
 
   async function removeBackground() {
+    await opacityWrite.current.pending?.catch(() => {});
     await invoke("remove_background");
+    opacityWrite.current.saved = 1;
     setBackground({ imageUrl: null, opacity: 1 });
   }
 
@@ -138,6 +172,5 @@ export function useTheme() {
     chooseBackground,
     saveBackgroundOpacity,
     removeBackground,
-    setPreviewOpacity,
   };
 }

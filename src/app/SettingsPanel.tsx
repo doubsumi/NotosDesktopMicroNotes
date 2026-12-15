@@ -16,7 +16,6 @@ export function SettingsPanel({
   background,
   onChooseBackground,
   onBackgroundOpacityChange,
-  onPreviewOpacity,
   onRemoveBackground,
 }: {
   onClose: () => void;
@@ -25,7 +24,6 @@ export function SettingsPanel({
   background: BackgroundSettings;
   onChooseBackground: (file: File) => Promise<void>;
   onBackgroundOpacityChange: (opacity: number) => Promise<void>;
-  onPreviewOpacity: (opacity: number) => void;
   onRemoveBackground: () => Promise<void>;
 }) {
   const t = useText();
@@ -36,7 +34,12 @@ export function SettingsPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [backgroundBusy, setBackgroundBusy] = useState(false);
-  const [opacity, setOpacity] = useState(background.opacity);
+  const [backgroundStatus, setBackgroundStatus] = useState("");
+  const [selectedImage, setSelectedImage] = useState<{
+    file: File;
+    url: string;
+  } | null>(null);
+  const opacityRequest = useRef(0);
 
   const closeLanguageMenu = useCallback(() => {
     setMenuPosition(null);
@@ -72,10 +75,6 @@ export function SettingsPanel({
     };
   }, [t]);
 
-  useEffect(() => {
-    setOpacity(background.opacity);
-  }, [background.opacity]);
-
   async function toggle() {
     if (enabled === null || busy) return;
     const next = !enabled;
@@ -92,21 +91,39 @@ export function SettingsPanel({
     }
   }
 
-  async function chooseBackground(file: File | undefined) {
+  useEffect(() => {
+    const url = selectedImage?.url;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [selectedImage]);
+
+  function chooseBackground(file: File | undefined) {
     if (!file) return;
     if (file.size > 15 * 1024 * 1024) {
       setError(t("支持 PNG、JPEG、GIF 和 WebP，最大 15 MB。"));
       return;
     }
-    await saveAppearance(() => onChooseBackground(file));
+    setError("");
+    setBackgroundStatus("");
+    setSelectedImage({ file, url: URL.createObjectURL(file) });
   }
 
-  async function saveAppearance(save: () => Promise<void>) {
+  async function saveAppearance(
+    save: () => Promise<void>,
+    progress: string,
+    success: string,
+  ) {
+    opacityRequest.current += 1;
     setBackgroundBusy(true);
+    setBackgroundStatus(progress);
     setError("");
     try {
       await save();
+      setSelectedImage(null);
+      setBackgroundStatus(success);
     } catch (error) {
+      setBackgroundStatus("");
       setError(
         error === "invalid_background"
           ? t("支持 PNG、JPEG、GIF 和 WebP，最大 15 MB。")
@@ -114,6 +131,25 @@ export function SettingsPanel({
       );
     } finally {
       setBackgroundBusy(false);
+    }
+  }
+
+  const previewUrl = selectedImage?.url ?? background.imageUrl;
+
+  async function changeOpacity(opacity: number) {
+    const request = ++opacityRequest.current;
+    setError("");
+    setBackgroundStatus(t("正在保存透明度…"));
+    try {
+      await onBackgroundOpacityChange(opacity);
+      if (request === opacityRequest.current) {
+        setBackgroundStatus(t("透明度已保存。"));
+      }
+    } catch {
+      if (request === opacityRequest.current) {
+        setBackgroundStatus("");
+        setError(t("无法保存透明度。"));
+      }
     }
   }
 
@@ -216,58 +252,69 @@ export function SettingsPanel({
               accept="image/png,image/jpeg,image/gif,image/webp"
               disabled={backgroundBusy}
               onChange={(event) => {
-                void chooseBackground(event.currentTarget.files?.[0]);
+                chooseBackground(event.currentTarget.files?.[0]);
                 event.currentTarget.value = "";
               }}
             />
           </label>
           {background.imageUrl && (
-            <>
-              <label className="settings-range-label">
-                {t("透明度")} {Math.round(opacity * 100)}%
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.05"
-                  value={opacity}
-                  disabled={backgroundBusy}
-                  onChange={(event) => {
-                    const value = Number(event.currentTarget.value);
-                    setOpacity(value);
-                    onPreviewOpacity(value);
-                  }}
-                />
-              </label>
-              <img
-                className="background-preview"
-                src={background.imageUrl}
-                alt=""
+            <label className="settings-range-label">
+              {t("透明度")} {Math.round(background.opacity * 100)}%
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value={background.opacity}
+                disabled={backgroundBusy}
+                onChange={(event) => {
+                  void changeOpacity(Number(event.currentTarget.value));
+                }}
               />
+            </label>
+          )}
+          {previewUrl && (
+            <>
+              <img className="background-preview" src={previewUrl} alt="" />
               <div className="background-actions">
-                <button
-                  className="settings-select"
-                  type="button"
-                  disabled={backgroundBusy}
-                  onClick={() => void saveAppearance(onRemoveBackground)}
-                >
-                  {t("移除背景图")}
-                </button>
-                <button
-                  className="settings-select"
-                  type="button"
-                  disabled={backgroundBusy || opacity === background.opacity}
-                  onClick={() =>
-                    void saveAppearance(() =>
-                      onBackgroundOpacityChange(opacity),
-                    )
-                  }
-                >
-                  {t("应用")}
-                </button>
+                {background.imageUrl && (
+                  <button
+                    className="settings-select"
+                    type="button"
+                    disabled={backgroundBusy}
+                    onClick={() =>
+                      void saveAppearance(
+                        onRemoveBackground,
+                        t("正在移除背景图…"),
+                        t("已移除背景图。"),
+                      )
+                    }
+                  >
+                    {t("移除背景图")}
+                  </button>
+                )}
+                {selectedImage && (
+                  <button
+                    className="settings-select"
+                    type="button"
+                    disabled={backgroundBusy}
+                    onClick={() =>
+                      void saveAppearance(
+                        () => onChooseBackground(selectedImage.file),
+                        t("正在应用背景图…"),
+                        t("已应用背景图。"),
+                      )
+                    }
+                  >
+                    {t("应用")}
+                  </button>
+                )}
               </div>
             </>
           )}
+          <div className="background-status" role="status">
+            {backgroundStatus}
+          </div>
         </section>
         {error && (
           <p className="composer-error" role="alert">

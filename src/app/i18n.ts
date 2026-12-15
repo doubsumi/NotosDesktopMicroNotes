@@ -90,6 +90,12 @@ const messages = {
   透明度: "Opacity",
   移除背景图: "Remove background",
   应用: "Apply",
+  "正在应用背景图…": "Applying background…",
+  "已应用背景图。": "Background applied.",
+  "正在移除背景图…": "Removing background…",
+  "已移除背景图。": "Background removed.",
+  "正在保存透明度…": "Saving opacity…",
+  "透明度已保存。": "Opacity saved.",
   选择图片: "Choose image",
   "无法保存界面语言。": "Could not save the language.",
   "支持 PNG、JPEG、GIF 和 WebP，最大 15 MB。":

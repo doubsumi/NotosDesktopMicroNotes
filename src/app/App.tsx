@@ -32,7 +32,6 @@ export function App({
   chooseBackground,
   saveBackgroundOpacity,
   removeBackground,
-  setPreviewOpacity,
 }: ReturnType<typeof useTheme>) {
   const t = useText();
   const [snapshot, setSnapshot] = useState<TaskSnapshot | null>(null);
@@ -314,16 +313,12 @@ export function App({
       </footer>
       {settingsOpen && (
         <SettingsPanel
-          onClose={() => {
-            setPreviewOpacity(null);
-            setSettingsOpen(false);
-          }}
+          onClose={() => setSettingsOpen(false)}
           language={language}
           onLanguageChange={changeLanguage}
           background={background}
           onChooseBackground={chooseBackground}
           onBackgroundOpacityChange={saveBackgroundOpacity}
-          onPreviewOpacity={setPreviewOpacity}
           onRemoveBackground={removeBackground}
         />
       )}
