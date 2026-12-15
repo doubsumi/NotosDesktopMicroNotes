@@ -10,6 +10,7 @@ import {
   type TaskContent,
 } from "./taskApi";
 import { TaskWindowFrame } from "../../app/TaskWindowFrame";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 
 const imageReference = /^attachment:(\d+)$/;
 
@@ -47,10 +48,8 @@ export function TaskDetails({ taskId }: { taskId: string }) {
     setSaving(true);
     setError("");
     try {
-      const result = await updateTaskContent(taskId, title, markdown);
-      setContent(result);
-      setTitle(result.title);
-      setMarkdown(result.contentMarkdown);
+      await updateTaskContent(taskId, title, markdown);
+      void getCurrentWindow().close();
     } catch (failure) {
       setError(
         failure === "invalid_task"
@@ -73,7 +72,7 @@ export function TaskDetails({ taskId }: { taskId: string }) {
       }
     >
       <div className="task-details-body">
-        {error && (
+        {!content && error && (
           <p className="composer-error" role="alert">
             {error}
           </p>
@@ -168,6 +167,11 @@ export function TaskDetails({ taskId }: { taskId: string }) {
                 </Markdown>
               </div>
             </div>
+            {error && (
+              <p className="composer-error" role="alert">
+                {error}
+              </p>
+            )}
           </form>
         ) : (
           !error && <p role="status">{t("正在加载任务内容…")}</p>
