@@ -9,6 +9,7 @@ pub(crate) async fn open_task_window(
     task_id: Option<String>,
     category: Option<String>,
 ) -> Result<(), &'static str> {
+    let has_task = task_id.is_some();
     let (label, route, title) = if let Some(id) = task_id {
         let id = Uuid::parse_str(&id).map_err(|_| "invalid_task_id")?;
         (
@@ -41,9 +42,10 @@ pub(crate) async fn open_task_window(
     let parent_monitor = parent
         .as_ref()
         .and_then(|window| window.current_monitor().ok().flatten());
+    let height = if has_task { 540.0 } else { 440.0 };
     let builder = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(PathBuf::from(route)))
         .title(title)
-        .inner_size(560.0, 440.0)
+        .inner_size(560.0, height)
         .min_inner_size(360.0, 270.0)
         .center()
         .always_on_top(true)

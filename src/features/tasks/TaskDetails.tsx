@@ -67,7 +67,11 @@ export function TaskDetails({ taskId }: { taskId: string }) {
   const images = new Map(content?.images.map((image) => [image.id, image]));
 
   return (
-    <TaskWindowFrame title={title || content?.title || t("任务内容")}>
+    <TaskWindowFrame
+      title={
+        title ? t("任务") + "：" + title : (content?.title ?? t("任务内容"))
+      }
+    >
       <div className="task-details-body">
         {error && (
           <p className="composer-error" role="alert">

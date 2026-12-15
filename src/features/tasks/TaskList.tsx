@@ -50,6 +50,7 @@ export function TaskList({
     return (
       <div
         className="sortable-task"
+        data-task-id={task.id}
         data-departing={
           pane === "today" && departing.has(task.id) ? "" : undefined
         }
@@ -171,7 +172,24 @@ export function TaskList({
           {pane === "completed" ? t("还没有已完成任务") : t("还没有待办任务")}
         </p>
       ) : (
-        <div className="task-scroll" key={pane}>
+        <div
+          className="task-scroll"
+          key={pane}
+          onClick={(event) => {
+            const target = event.target as HTMLElement;
+            if (
+              target.closest(
+                "button, input, textarea, a, [data-task-drag-handle]",
+              )
+            )
+              return;
+            const card = target.closest<HTMLElement>(".task");
+            const taskId =
+              card?.closest<HTMLElement>("[data-task-row]")?.dataset.taskRow ??
+              target.closest<HTMLElement>("[data-task-id]")?.dataset.taskId;
+            if (taskId && !pending.has(taskId)) onOpen(taskId);
+          }}
+        >
           {showToday && (
             <ul className="task-list" aria-label={t("今日任务")}>
               {today.map((task) => (

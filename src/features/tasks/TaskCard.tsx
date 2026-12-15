@@ -68,7 +68,6 @@ export function TaskCard({
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const pointerStart = useRef<{ x: number; y: number } | null>(null);
   const closeMenu = useCallback(() => {
     setMenu(null);
     if (
@@ -124,27 +123,6 @@ export function TaskCard({
       tabIndex={0}
       aria-label={isSubtask ? t("子任务") : t("任务")}
       aria-haspopup="menu"
-      onPointerDown={(event) => {
-        if (event.button === 0) {
-          pointerStart.current = { x: event.clientX, y: event.clientY };
-        }
-      }}
-      onPointerUp={(event) => {
-        const start = pointerStart.current;
-        pointerStart.current = null;
-        if (
-          !start ||
-          event.button !== 0 ||
-          Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 5
-        )
-          return;
-        const target = event.target as HTMLElement;
-        if (
-          target.closest("button, input, textarea, a, [data-task-drag-handle]")
-        )
-          return;
-        if (!editing && !pending) onOpen(task.id);
-      }}
       onContextMenu={(event) => {
         if (event.target instanceof HTMLTextAreaElement) return;
         event.preventDefault();
