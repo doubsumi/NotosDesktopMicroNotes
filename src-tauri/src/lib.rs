@@ -2,6 +2,7 @@ mod platform;
 mod settings;
 mod task_windows;
 mod tasks;
+mod window_placement;
 
 use tauri::Manager;
 
@@ -45,12 +46,13 @@ pub fn run() {
             settings::remove_background
         ])
         .setup(|app| {
-            app.manage(tasks::TaskStore(app.path().app_data_dir()?));
+            let directory = app.path().app_data_dir()?;
+            app.manage(tasks::TaskStore(directory.clone()));
             let window = app
                 .get_webview_window("main")
                 .expect("main window must be configured");
-            if let Err(error) = platform::place_main_window(&window) {
-                eprintln!("Could not position main window: {error}");
+            if let Err(error) = window_placement::register(&window, &directory) {
+                eprintln!("Could not restore main window placement: {error}");
             }
             window.show()?;
             Ok(())

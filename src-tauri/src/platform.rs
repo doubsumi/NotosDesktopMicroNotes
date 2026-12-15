@@ -3,10 +3,7 @@ use tauri::{PhysicalPosition, WebviewWindow};
 const WINDOW_MARGIN: f64 = 16.0;
 
 pub(crate) fn place_main_window(window: &WebviewWindow) -> tauri::Result<()> {
-    #[cfg(target_os = "linux")]
-    if std::env::var_os("WAYLAND_DISPLAY").is_some_and(|value| !value.is_empty())
-        || matches!(std::env::var("XDG_SESSION_TYPE").as_deref(), Ok("wayland"))
-    {
+    if !supports_window_position() {
         return Ok(());
     }
 
@@ -34,6 +31,16 @@ pub(crate) fn place_main_window(window: &WebviewWindow) -> tauri::Result<()> {
             margin,
         ),
     ))
+}
+
+pub(crate) fn supports_window_position() -> bool {
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WAYLAND_DISPLAY").is_some_and(|value| !value.is_empty())
+        || matches!(std::env::var("XDG_SESSION_TYPE").as_deref(), Ok("wayland"))
+    {
+        return false;
+    }
+    true
 }
 
 fn trailing_edge(origin: i32, available: u32, window: u32, margin: u32) -> i32 {

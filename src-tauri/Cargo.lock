@@ -1830,11 +1830,13 @@ dependencies = [
  "open",
  "rusqlite",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",
  "time",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
